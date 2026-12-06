@@ -83,6 +83,13 @@ export default function VerifyArtifactPage() {
           >
             Hash pasted text
           </button>
+          <button
+            type="button"
+            onClick={() => lookupHash("a".repeat(64))}
+            className="text-[#1e40af] hover:underline"
+          >
+            Try seeded Testnet Certificate #1
+          </button>
         </div>
 
         {error && <div className="text-sm text-rose-700">{error}</div>}
@@ -117,7 +124,7 @@ export default function VerifyArtifactPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/badge/${hashInput}`} alt="LabQuorum verification badge" className="h-5" />
               <code className="block rounded bg-white border border-[#dfdcd3] p-2 font-mono overflow-x-auto">
-                {`![LabQuorum Status](https://labquorum.vercel.app/api/badge/${hashInput})`}
+                {`![LabQuorum Status](${typeof window !== "undefined" ? window.location.origin : ""}/api/badge/${hashInput})`}
               </code>
             </div>
           )}

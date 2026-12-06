@@ -6,6 +6,8 @@ import {
   hexToBytes32,
   normalizeBountyFromRpc,
   normalizeCertFromRpc,
+  normalizeReviewerFromRpc,
+  normalizeVoteFromRpc,
   parseUSDCToStroops,
   scVerdictOutcome,
 } from "./xdr.js";
@@ -67,4 +69,26 @@ test("normalizeBountyFromRpc and normalizeCertFromRpc decode Soroban structs", (
   });
   assert.equal(cert.cert_id, 1);
   assert.equal(cert.outcome, "Reproduced");
+
+  const vote = normalizeVoteFromRpc(1, {
+    reviewer: "GREV1",
+    verdict: ["Reproduced"],
+    notes_hash: Buffer.alloc(32, 0xcc),
+    cast_at: 1_700_000_050n,
+  });
+  assert.equal(vote.bounty_id, 1);
+  assert.equal(vote.verdict, "Reproduced");
+  assert.equal(vote.notes_hash, "cc".repeat(32));
+
+  const reviewer = normalizeReviewerFromRpc({
+    reviewer: "GREV1",
+    domain: "CS_SYS",
+    affiliation_hash: Buffer.alloc(32, 0x11),
+    active: true,
+    verdicts_submitted: 3n,
+    quorum_agreements: 2n,
+    registered_at: 1_700_000_000n,
+  });
+  assert.equal(reviewer.address, "GREV1");
+  assert.equal(reviewer.quorum_agreements, 2);
 });

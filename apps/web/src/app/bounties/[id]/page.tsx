@@ -61,7 +61,7 @@ export default function BountyDetailPage() {
     if (bountyId > 0) refresh();
   }, [bountyId, refresh]);
 
-  async function execTx(build: () => Promise<import("@stellar/stellar-sdk").Transaction>) {
+  async function execTx(build: (addr: string) => Promise<import("@stellar/stellar-sdk").Transaction>) {
     setErr(null);
     setMsg(null);
     if (!address) {
@@ -71,7 +71,7 @@ export default function BountyDetailPage() {
     setBusy(true);
     try {
       const client = getLabQuorumClient();
-      const tx = await build();
+      const tx = await build(address);
       const signed = await signTx(tx.toXDR());
       await client.submitSignedXdr(signed);
       setMsg("Confirmed on Stellar Testnet.");
@@ -160,11 +160,11 @@ export default function BountyDetailPage() {
               Stake {formatUSDC(bondPreview)} USDC refundable bond to lock this bounty for 7 days.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               disabled={busy}
               onClick={() =>
-                execTx(() => getLabQuorumClient().buildClaimBountyTx(address!, bounty.id))
+                execTx((addr) => getLabQuorumClient().buildClaimBountyTx(addr, bounty.id))
               }
               className="rounded-md bg-[#1e40af] px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50"
             >
@@ -174,13 +174,22 @@ export default function BountyDetailPage() {
               <button
                 disabled={busy}
                 onClick={() =>
-                  execTx(() => getLabQuorumClient().buildCancelBountyTx(address!, bounty.id))
+                  execTx((addr) => getLabQuorumClient().buildCancelBountyTx(addr, bounty.id))
                 }
                 className="rounded-md border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50"
               >
                 Cancel Bounty
               </button>
             )}
+            <button
+              disabled={busy}
+              onClick={() =>
+                execTx((addr) => getLabQuorumClient().buildExpireBountyTx(addr, bounty.id))
+              }
+              className="rounded-md border border-[#dfdcd3] px-4 py-2 text-sm text-[#525b6c] hover:bg-stone-50"
+            >
+              Expire &amp; Refund
+            </button>
           </div>
         </div>
       )}
@@ -217,9 +226,9 @@ export default function BountyDetailPage() {
             <button
               disabled={busy}
               onClick={() =>
-                execTx(() =>
+                execTx((addr) =>
                   getLabQuorumClient().buildSubmitReplicationTx({
-                    claimant: address!,
+                    claimant: addr,
                     bountyId: bounty.id,
                     reportHashHex: reportHash,
                     reportUri,
@@ -233,7 +242,7 @@ export default function BountyDetailPage() {
             <button
               disabled={busy}
               onClick={() =>
-                execTx(() => getLabQuorumClient().buildSlashExpiredClaimTx(address!, bounty.id))
+                execTx((addr) => getLabQuorumClient().buildSlashExpiredClaimTx(addr, bounty.id))
               }
               className="rounded-md border border-[#dfdcd3] px-4 py-2 text-sm text-[#525b6c]"
             >
@@ -270,23 +279,34 @@ export default function BountyDetailPage() {
               className="rounded-md border border-[#dfdcd3] px-3 py-2 text-sm"
             />
           </div>
-          <button
-            disabled={busy}
-            onClick={async () => {
-              const notesHashHex = await sha256HexFromText(notesText || verdict);
-              await execTx(() =>
-                getLabQuorumClient().buildCastVerdictTx({
-                  reviewer: address!,
-                  bountyId: bounty.id,
-                  verdict,
-                  notesHashHex,
-                })
-              );
-            }}
-            className="rounded-md bg-[#1e40af] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-          >
-            Sign &amp; Cast Verdict
-          </button>
+          <div className="flex flex-wrap gap-3">
+            <button
+              disabled={busy}
+              onClick={async () => {
+                const notesHashHex = await sha256HexFromText(notesText || verdict);
+                await execTx((addr) =>
+                  getLabQuorumClient().buildCastVerdictTx({
+                    reviewer: addr,
+                    bountyId: bounty.id,
+                    verdict,
+                    notesHashHex,
+                  })
+                );
+              }}
+              className="rounded-md bg-[#1e40af] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            >
+              Sign &amp; Cast Verdict
+            </button>
+            <button
+              disabled={busy}
+              onClick={() =>
+                execTx((addr) => getLabQuorumClient().buildExpireBountyTx(addr, bounty.id))
+              }
+              className="rounded-md border border-[#dfdcd3] px-4 py-2 text-sm text-[#525b6c] hover:bg-stone-50"
+            >
+              Expire Unreviewed
+            </button>
+          </div>
         </div>
       )}
 
