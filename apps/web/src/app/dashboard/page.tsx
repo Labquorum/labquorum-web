@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { formatUSDC, type Bounty, type Certificate, type ReviewerStats } from "@labquorum/sdk";
-import { Activity, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpDown, CheckCircle2, Clock, Download, Scale } from "lucide-react";
 import { DOMAINS, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { useWallet } from "@/components/WalletContext";
 
-type Tab = "sponsor" | "claimant" | "review" | "certificates";
+type Tab = "sponsor" | "claimant" | "review" | "verdicts" | "certificates";
+type VerdictSortKey = "bounty_id" | "verdict" | "cast_at";
 
 export default function DashboardPage() {
   const { address, connect } = useWallet();
@@ -18,6 +19,8 @@ export default function DashboardPage() {
   const [revStats, setRevStats] = useState<ReviewerStats | null>(null);
   const [isReviewer, setIsReviewer] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [sortKey, setSortKey] = useState<VerdictSortKey>("cast_at");
+  const [sortAsc, setSortAsc] = useState(false);
 
   useEffect(() => {
     if (!address) return;
@@ -26,7 +29,10 @@ export default function DashboardPage() {
       setLoading(true);
       const client = getLabQuorumClient();
       try {
-        let all = await client.listBounties().catch(() => null);
+        let all = await client
+          .listBountiesPage({ limit: 100 })
+          .then((p) => p.bounties)
+          .catch(() => null);
         if (!all && client.config.contracts.bountyEscrowId) {
           all = await client.listBountiesFromRpc(25).catch(() => []);
         }
@@ -65,6 +71,27 @@ export default function DashboardPage() {
       active = false;
     };
   }, [address, tab, certDomain]);
+
+  const sortedVerdicts = useMemo(() => {
+    const list = [...(revStats?.recent_verdicts ?? [])];
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "bounty_id") cmp = a.bounty_id - b.bounty_id;
+      else if (sortKey === "verdict") cmp = a.verdict.localeCompare(b.verdict);
+      else cmp = a.cast_at - b.cast_at;
+      return sortAsc ? cmp : -cmp;
+    });
+    return list;
+  }, [revStats, sortKey, sortAsc]);
+
+  function toggleSort(key: VerdictSortKey) {
+    if (sortKey === key) {
+      setSortAsc((prev) => !prev);
+    } else {
+      setSortKey(key);
+      setSortAsc(false);
+    }
+  }
 
   if (!address) {
     return (
@@ -108,29 +135,134 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2 rounded-lg border border-[#dfdcd3] bg-white p-1">
-          {(
-            [
-              ["sponsor", "Sponsored"],
-              ["claimant", "Claimed Bonds"],
-              ["review", "Needs Review"],
-              ["certificates", "Certificates"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition ${
-                tab === key ? "bg-[#1e40af] text-white" : "text-[#525b6c] hover:text-[#14181f]"
-              }`}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap gap-2 rounded-lg border border-[#dfdcd3] bg-white p-1">
+            {(
+              [
+                ["sponsor", "Sponsored"],
+                ["claimant", "Claimed Bonds"],
+                ["review", "Needs Review"],
+                ["verdicts", "Verdict History"],
+                ["certificates", "Certificates"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setTab(key)}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition ${
+                  tab === key ? "bg-[#1e40af] text-white" : "text-[#525b6c] hover:text-[#14181f]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === "sponsor" && (
+            <a
+              href={getLabQuorumClient().getBountiesExportCsvUrl({ sponsor: address })}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#dfdcd3] bg-white px-3 py-2 text-xs font-medium text-[#14181f] hover:bg-stone-50"
             >
-              {label}
-            </button>
-          ))}
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </a>
+          )}
         </div>
       </div>
 
-      {tab === "certificates" ? (
+      {revStats && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-[#dfdcd3] bg-white p-4">
+            <div className="text-xs text-[#525b6c]">Quorum Agreement Rate</div>
+            <div className="mt-1 text-2xl font-bold font-mono text-[#1e40af]">
+              {revStats.agreement_rate_pct.toFixed(1)}%
+            </div>
+          </div>
+          <div className="rounded-xl border border-[#dfdcd3] bg-white p-4">
+            <div className="text-xs text-[#525b6c]">Verdicts Submitted</div>
+            <div className="mt-1 text-2xl font-bold font-mono">{revStats.reviewer.verdicts_submitted}</div>
+          </div>
+          <div className="rounded-xl border border-[#dfdcd3] bg-white p-4">
+            <div className="text-xs text-[#525b6c]">Quorum Agreements</div>
+            <div className="mt-1 text-2xl font-bold font-mono">{revStats.reviewer.quorum_agreements}</div>
+          </div>
+          <div className="rounded-xl border border-[#dfdcd3] bg-white p-4">
+            <div className="text-xs text-[#525b6c]">Recent Indexed Verdicts</div>
+            <div className="mt-1 text-2xl font-bold font-mono">{revStats.verdicts_indexed}</div>
+          </div>
+        </div>
+      )}
+
+      {tab === "verdicts" ? (
+        <div className="rounded-xl border border-[#dfdcd3] bg-white overflow-hidden">
+          <div className="p-4 border-b border-[#dfdcd3] flex items-center justify-between">
+            <h2 className="text-sm font-semibold flex items-center gap-2">
+              <Scale className="h-4 w-4 text-[#1e40af]" /> Recent Reviewer Verdicts ({sortedVerdicts.length})
+            </h2>
+            {revStats && (
+              <span className="text-xs font-mono text-[#525b6c]">
+                Domain {revStats.reviewer.domain} · {revStats.agreement_rate_pct.toFixed(1)}% agreement
+              </span>
+            )}
+          </div>
+          {sortedVerdicts.length === 0 ? (
+            <div className="p-8 text-center text-sm text-[#525b6c]">
+              No indexed verdicts found for {shortAddr(address)}.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#f8f7f3] text-[#525b6c] border-b border-[#dfdcd3]">
+                  <tr>
+                    <th className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("bounty_id")}
+                        className="inline-flex items-center gap-1 font-semibold hover:text-[#14181f]"
+                      >
+                        Bounty <ArrowUpDown className="h-3 w-3" />
+                      </button>
+                    </th>
+                    <th className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("verdict")}
+                        className="inline-flex items-center gap-1 font-semibold hover:text-[#14181f]"
+                      >
+                        Verdict <ArrowUpDown className="h-3 w-3" />
+                      </button>
+                    </th>
+                    <th className="px-4 py-2.5 font-semibold">Notes SHA-256</th>
+                    <th className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("cast_at")}
+                        className="inline-flex items-center gap-1 font-semibold hover:text-[#14181f]"
+                      >
+                        Cast Time <ArrowUpDown className="h-3 w-3" />
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#dfdcd3] font-mono">
+                  {sortedVerdicts.map((v) => (
+                    <tr key={`${v.bounty_id}-${v.reviewer}`} className="hover:bg-[#f8f7f3]">
+                      <td className="px-4 py-2.5">
+                        <Link href={`/bounties/${v.bounty_id}`} className="text-[#1e40af] hover:underline font-semibold">
+                          Bounty #{v.bounty_id}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-2.5">{v.verdict}</td>
+                      <td className="px-4 py-2.5 text-[#525b6c]">{v.notes_hash.slice(0, 16)}…</td>
+                      <td className="px-4 py-2.5 text-[#525b6c]">
+                        {v.cast_at > 0 ? new Date(v.cast_at * 1000).toLocaleString() : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : tab === "certificates" ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-[#525b6c]">

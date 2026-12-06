@@ -60,6 +60,10 @@ export function scVerdictOutcome(outcome: VerdictOutcome): xdr.ScVal {
   return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(outcome)]);
 }
 
+export function scBountyStatus(status: BountyStatus): xdr.ScVal {
+  return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(status)]);
+}
+
 export function scVec(items: xdr.ScVal[]): xdr.ScVal {
   return xdr.ScVal.scvVec(items);
 }

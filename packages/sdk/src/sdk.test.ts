@@ -17,6 +17,7 @@ import {
   normalizeVoteFromRpc,
   parseUSDCToStroops,
   scBool,
+  scBountyStatus,
   scOptionAddress,
   scVerdictOutcome,
 } from "./xdr.js";
@@ -257,6 +258,22 @@ test("LabQuorumClient queries search, stewards, and builds top-up transactions v
     });
     assert.equal(txCommit.operations.length, 1);
     assert.equal(txReveal.operations.length, 1);
+
+    const txBatchExpire = await client.buildBatchExpireBountiesTx(signer, [1, 2, 3]);
+    assert.equal(txBatchExpire.operations.length, 1);
+
+    const txAff = await client.buildUpdateAffiliationHashTx({
+      caller: signer,
+      reviewer: signer,
+      affiliationHashHex: "cc".repeat(32),
+    });
+    assert.equal(txAff.operations.length, 1);
+
+    assert.equal(
+      client.getBountiesExportCsvUrl({ domain: "CS_SYS", status: "Finalized" }),
+      "https://indexer.example.invalid/api/v1/bounties/export.csv?status=Finalized&domain=CS_SYS"
+    );
+    assert.equal((decodeScVal(scBountyStatus("Submitted")) as string[])[0], "Submitted");
   } finally {
     rpcMutable.getAccount = origGetAccount;
     rpcMutable.prepareTransaction = origPrepare;

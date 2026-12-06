@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { DomainSteward, Reviewer } from "@labquorum/sdk";
-import { Award, ShieldPlus, Users } from "lucide-react";
+import Link from "next/link";
+import type { DomainSteward, Reviewer, ReviewerStats } from "@labquorum/sdk";
+import { Award, ShieldPlus, Users, X } from "lucide-react";
 import { APP_CONFIG, DOMAINS, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
@@ -23,6 +24,11 @@ export default function StewardPage() {
 
   const [stewardDomain, setStewardDomain] = useState("CS_SYS");
   const [stewardAddr, setStewardAddr] = useState("");
+
+  const [selectedReviewer, setSelectedReviewer] = useState<Reviewer | null>(null);
+  const [selectedStats, setSelectedStats] = useState<ReviewerStats | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+  const [newAffText, setNewAffText] = useState("");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -53,6 +59,21 @@ export default function StewardPage() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  async function openReviewerDrawer(rev: Reviewer) {
+    setSelectedReviewer(rev);
+    setSelectedStats(null);
+    setNewAffText("");
+    setStatsLoading(true);
+    try {
+      const stats = await getLabQuorumClient().getReviewerStats(rev.address);
+      setSelectedStats(stats);
+    } catch {
+      setSelectedStats(null);
+    } finally {
+      setStatsLoading(false);
+    }
+  }
 
   async function submitContractTx(label: string, builder: (signer: string) => Promise<{ toXDR(): string }>) {
     if (!address) {
@@ -237,12 +258,22 @@ export default function StewardPage() {
         ) : (
           <div className="divide-y divide-[#dfdcd3]">
             {reviewers.map((r) => (
-              <div key={r.address} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-mono flex items-center gap-2">
-                  <span>{shortAddr(r.address)}</span>
+              <div
+                key={r.address}
+                onClick={() => openReviewerDrawer(r)}
+                className="py-2.5 px-2 -mx-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[#f8f7f3] cursor-pointer transition"
+              >
+                <span className="font-mono flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => openReviewerDrawer(r)}
+                    className="text-[#1e40af] hover:underline font-medium"
+                  >
+                    {shortAddr(r.address)}
+                  </button>
                   <CopyButton value={r.address} label="Copy" />
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                   <span className="px-2 py-0.5 rounded bg-stone-100 font-mono">{r.domain}</span>
                   <span
                     className={`px-2 py-0.5 rounded font-medium ${
@@ -251,6 +282,13 @@ export default function StewardPage() {
                   >
                     {r.active ? "Active" : "Suspended"}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => openReviewerDrawer(r)}
+                    className="rounded border border-[#dfdcd3] bg-white px-2 py-0.5 text-[11px] hover:bg-stone-50"
+                  >
+                    Stats
+                  </button>
                   <button
                     type="button"
                     disabled={busy}
@@ -273,6 +311,120 @@ export default function StewardPage() {
           </div>
         )}
       </div>
+
+      {selectedReviewer && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={() => setSelectedReviewer(null)}>
+          <div
+            className="w-full max-w-md bg-white h-full overflow-y-auto border-l border-[#dfdcd3] p-6 space-y-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-lg font-bold text-[#14181f]">Reviewer Profile &amp; Stats</h3>
+                <p className="text-xs font-mono text-[#525b6c] break-all mt-1">
+                  {selectedReviewer.address}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedReviewer(null)}
+                className="rounded-md p-1 text-[#525b6c] hover:bg-stone-100"
+                aria-label="Close drawer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] p-3">
+                <div className="text-[#525b6c]">Domain &amp; Status</div>
+                <div className="font-semibold font-mono mt-1">
+                  {selectedReviewer.domain} · {selectedReviewer.active ? "Active" : "Suspended"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] p-3">
+                <div className="text-[#525b6c]">Quorum Agreement Rate</div>
+                <div className="font-bold font-mono text-base text-[#1e40af] mt-0.5">
+                  {statsLoading
+                    ? "…"
+                    : selectedStats
+                      ? `${selectedStats.agreement_rate_pct.toFixed(1)}%`
+                      : "—"}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] p-3">
+                <div className="text-[#525b6c]">Verdicts Submitted</div>
+                <div className="font-bold font-mono text-base mt-0.5">
+                  {selectedStats?.reviewer.verdicts_submitted ?? selectedReviewer.verdicts_submitted}
+                </div>
+              </div>
+              <div className="rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] p-3">
+                <div className="text-[#525b6c]">Quorum Agreements</div>
+                <div className="font-bold font-mono text-base mt-0.5">
+                  {selectedStats?.reviewer.quorum_agreements ?? selectedReviewer.quorum_agreements}
+                </div>
+              </div>
+            </div>
+
+            <div className="text-xs font-mono text-[#525b6c] break-all">
+              Affiliation SHA-256: {selectedReviewer.affiliation_hash || "—"}
+            </div>
+
+            <div className="rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] p-3 space-y-2 text-xs">
+              <div className="font-semibold text-[#14181f]">Rotate Affiliation Attestation</div>
+              <input
+                value={newAffText}
+                onChange={(e) => setNewAffText(e.target.value)}
+                placeholder="New affiliation string or 64-hex SHA-256"
+                className="w-full rounded-md border border-[#dfdcd3] bg-white px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                disabled={busy || !newAffText.trim()}
+                onClick={() =>
+                  submitContractTx("Affiliation hash update", async (signer) => {
+                    const cleanAff = newAffText.trim().replace(/^0x/i, "");
+                    const affiliationHashHex = /^[0-9a-fA-F]{64}$/.test(cleanAff)
+                      ? cleanAff.toLowerCase()
+                      : await sha256HexFromText(newAffText);
+                    return getLabQuorumClient().buildUpdateAffiliationHashTx({
+                      caller: signer,
+                      reviewer: selectedReviewer.address,
+                      affiliationHashHex,
+                    });
+                  })
+                }
+                className="rounded-md bg-[#1e40af] px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+              >
+                Update Affiliation Hash
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold">Recent Verdicts</h4>
+              {statsLoading ? (
+                <div className="h-20 rounded bg-stone-100 animate-pulse" />
+              ) : !selectedStats || selectedStats.recent_verdicts.length === 0 ? (
+                <p className="text-xs text-[#525b6c]">No indexed verdicts yet for this reviewer.</p>
+              ) : (
+                <div className="divide-y divide-[#dfdcd3] border border-[#dfdcd3] rounded-lg">
+                  {selectedStats.recent_verdicts.map((v) => (
+                    <Link
+                      key={`${v.bounty_id}-${v.cast_at}`}
+                      href={`/bounties/${v.bounty_id}`}
+                      className="p-2.5 flex items-center justify-between text-xs hover:bg-[#f8f7f3]"
+                    >
+                      <span className="font-mono text-[#1e40af]">Bounty #{v.bounty_id}</span>
+                      <span className="font-semibold">{v.verdict}</span>
+                      <span className="font-mono text-[#525b6c]">{v.notes_hash.slice(0, 10)}…</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

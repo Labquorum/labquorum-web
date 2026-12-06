@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatUSDC, type Bounty, type ProtocolStats } from "@labquorum/sdk";
-import { ArrowRight, CheckCircle2, Clock, ExternalLink, FlaskConical } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock, Download, ExternalLink, FlaskConical } from "lucide-react";
 import { APP_CONFIG, DOMAINS, explorerContractUrl, getLabQuorumClient, shortAddr } from "@/lib/config";
 
 const STATUS_BADGE: Record<string, string> = {
@@ -262,6 +262,16 @@ export default function HomePage() {
                 </option>
               ))}
             </select>
+            <a
+              href={getLabQuorumClient().getBountiesExportCsvUrl({
+                q: searchQuery || undefined,
+                status: statusFilter || undefined,
+                domain: domainFilter || undefined,
+              })}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 text-sm font-medium text-[#14181f] hover:bg-stone-50"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </a>
           </div>
         </div>
 

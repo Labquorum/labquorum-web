@@ -3,19 +3,27 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
+  bytesToHex,
+  computeVerdictCommitmentHex,
   formatCertificatesBibtex,
   formatUSDC,
   parseUSDCToStroops,
   type BountyDetail,
   type VerdictOutcome,
 } from "@labquorum/sdk";
-import { CheckCircle2, Download, FileCheck2, Scale, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Download, Eye, FileCheck2, Lock, RefreshCw, Scale, ShieldAlert } from "lucide-react";
 import { getLabQuorumClient, shortAddr } from "@/lib/config";
 import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
 import { CopyButton } from "@/components/CopyButton";
 import { IpfsUploadWidget } from "@/components/IpfsUploadWidget";
+
+function randomSaltHex(): string {
+  const bytes = new Uint8Array(32);
+  globalThis.crypto.getRandomValues(bytes);
+  return bytesToHex(bytes);
+}
 
 export default function BountyDetailPage() {
   const params = useParams<{ id: string }>();
@@ -32,6 +40,10 @@ export default function BountyDetailPage() {
   const [reportHash, setReportHash] = useState("");
   const [verdict, setVerdict] = useState<VerdictOutcome>("Reproduced");
   const [notesText, setNotesText] = useState("");
+  const [verdictMode, setVerdictMode] = useState<"direct" | "commit-reveal">("direct");
+  const [saltHex, setSaltHex] = useState("");
+  const [computedCommitment, setComputedCommitment] = useState<string | null>(null);
+  const [onChainCommitment, setOnChainCommitment] = useState<string | null>(null);
   const [topUpUsdc, setTopUpUsdc] = useState("25");
   const [topUpPoolUsdc, setTopUpPoolUsdc] = useState("0");
 
@@ -71,6 +83,70 @@ export default function BountyDetailPage() {
   useEffect(() => {
     if (bountyId > 0) refresh();
   }, [bountyId, refresh]);
+
+  useEffect(() => {
+    if (!saltHex && typeof window !== "undefined") {
+      setSaltHex(randomSaltHex());
+    }
+  }, [saltHex]);
+
+  useEffect(() => {
+    if (!address || bountyId <= 0) {
+      setOnChainCommitment(null);
+      return;
+    }
+    const storageKey = `labquorum_cr_${bountyId}_${address}`;
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          verdict?: VerdictOutcome;
+          notesText?: string;
+          saltHex?: string;
+        };
+        if (parsed.verdict) setVerdict(parsed.verdict);
+        if (parsed.notesText !== undefined) setNotesText(parsed.notesText);
+        if (parsed.saltHex && /^[0-9a-fA-F]{64}$/.test(parsed.saltHex)) {
+          setSaltHex(parsed.saltHex);
+        }
+      }
+    } catch {
+      // ignore invalid localStorage cache
+    }
+
+    const indexed = detail?.commitments?.find((c) => c.reviewer === address)?.commitment ?? null;
+    if (indexed) {
+      setOnChainCommitment(indexed);
+      return;
+    }
+    const client = getLabQuorumClient();
+    if (!client.config.contracts.bountyEscrowId) return;
+    client
+      .getVerdictCommitmentFromRpc(bountyId, address)
+      .then((c) => setOnChainCommitment(c))
+      .catch(() => {});
+  }, [address, bountyId, detail?.commitments]);
+
+  useEffect(() => {
+    let active = true;
+    const cleanSalt = saltHex.trim().replace(/^0x/i, "");
+    if (!/^[0-9a-fA-F]{64}$/.test(cleanSalt)) {
+      setComputedCommitment(null);
+      return;
+    }
+    (async () => {
+      try {
+        const notesHashHex = await sha256HexFromText(notesText || verdict);
+        const digest = await computeVerdictCommitmentHex(verdict, notesHashHex, cleanSalt);
+        if (active) setComputedCommitment(digest);
+      } catch {
+        if (active) setComputedCommitment(null);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [verdict, notesText, saltHex]);
 
   async function execTx(build: (addr: string) => Promise<import("@stellar/stellar-sdk").Transaction>) {
     setErr(null);
@@ -167,6 +243,12 @@ export default function BountyDetailPage() {
             {metadata.doi && <div className="text-xs font-mono">DOI: {metadata.doi}</div>}
             {metadata.repo_url && <div className="text-xs font-mono">Repo: {metadata.repo_url}</div>}
             {metadata.summary && <p className="text-[#525b6c]">{metadata.summary}</p>}
+            {metadata.reproduction_steps && metadata.reproduction_steps !== metadata.summary && (
+              <div className="pt-1 text-xs text-[#525b6c] whitespace-pre-wrap border-t border-[#dfdcd3]">
+                <span className="font-semibold text-[#14181f]">Reproduction Steps: </span>
+                {metadata.reproduction_steps}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -326,14 +408,43 @@ export default function BountyDetailPage() {
 
       {bounty.status === "Submitted" && (
         <div className="rounded-xl border border-[#dfdcd3] bg-white p-6 space-y-4">
-          <h2 className="font-semibold flex items-center gap-2">
-            <Scale className="h-5 w-5 text-[#1e40af]" /> Cast Accredited Reviewer Verdict
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold flex items-center gap-2">
+              <Scale className="h-5 w-5 text-[#1e40af]" /> Cast Accredited Reviewer Verdict
+            </h2>
+            <div className="inline-flex rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setVerdictMode("direct")}
+                className={`px-3 py-1 rounded-md font-medium transition ${
+                  verdictMode === "direct"
+                    ? "bg-white text-[#14181f] shadow-xs"
+                    : "text-[#525b6c] hover:text-[#14181f]"
+                }`}
+              >
+                Direct Verdict
+              </button>
+              <button
+                type="button"
+                onClick={() => setVerdictMode("commit-reveal")}
+                className={`inline-flex items-center gap-1 px-3 py-1 rounded-md font-medium transition ${
+                  verdictMode === "commit-reveal"
+                    ? "bg-[#1e40af] text-white"
+                    : "text-[#525b6c] hover:text-[#14181f]"
+                }`}
+              >
+                <Lock className="h-3 w-3" /> Blinded Commit-Reveal
+              </button>
+            </div>
+          </div>
+
           <p className="text-xs text-[#525b6c]">
             Current tallies — Reproduced: {bounty.reproduced_votes} · FailedToReproduce:{" "}
             {bounty.failed_votes} · Inconclusive: {bounty.inconclusive_votes} (needs{" "}
             {bounty.required_quorum})
+            {detail.pending_commitments ? ` · Pending commitments: ${detail.pending_commitments}` : ""}
           </p>
+
           <div className="grid sm:grid-cols-2 gap-4">
             <select
               value={verdict}
@@ -351,24 +462,180 @@ export default function BountyDetailPage() {
               className="rounded-md border border-[#dfdcd3] px-3 py-2 text-sm"
             />
           </div>
+
+          {verdictMode === "commit-reveal" && (
+            <div className="rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] p-4 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-[#14181f]">
+                  Two-Phase Blinded Commitment (Anti-Herding)
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSaltHex(randomSaltHex())}
+                    className="inline-flex items-center gap-1 rounded border border-[#dfdcd3] bg-white px-2.5 py-1 hover:bg-stone-50"
+                  >
+                    <RefreshCw className="h-3 w-3" /> New Salt
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!computedCommitment}
+                    onClick={async () => {
+                      const notesHashHex = await sha256HexFromText(notesText || verdict);
+                      downloadTextFile(
+                        `labquorum-bounty-${bounty.id}-verdict-salt.json`,
+                        "application/json;charset=utf-8",
+                        JSON.stringify(
+                          {
+                            bounty_id: bounty.id,
+                            reviewer: address ?? "",
+                            verdict,
+                            notes_text: notesText,
+                            notes_hash: notesHashHex,
+                            salt: saltHex,
+                            commitment: computedCommitment,
+                          },
+                          null,
+                          2
+                        )
+                      );
+                    }}
+                    className="inline-flex items-center gap-1 rounded border border-[#dfdcd3] bg-white px-2.5 py-1 hover:bg-stone-50 disabled:opacity-50"
+                  >
+                    <Download className="h-3 w-3" /> Backup Salt JSON
+                  </button>
+                  <label className="inline-flex items-center gap-1 rounded border border-[#dfdcd3] bg-white px-2.5 py-1 hover:bg-stone-50 cursor-pointer">
+                    Load Salt JSON
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const parsed = JSON.parse(await file.text()) as {
+                            verdict?: VerdictOutcome;
+                            notes_text?: string;
+                            salt?: string;
+                          };
+                          if (parsed.verdict) setVerdict(parsed.verdict);
+                          if (parsed.notes_text !== undefined) setNotesText(parsed.notes_text);
+                          if (parsed.salt) setSaltHex(parsed.salt);
+                        } catch {
+                          setErr("Invalid salt backup JSON file.");
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[#525b6c] mb-1">32-Byte Secret Salt (64 hex)</label>
+                <input
+                  value={saltHex}
+                  onChange={(e) => setSaltHex(e.target.value)}
+                  placeholder="64 hex characters..."
+                  className="w-full rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 font-mono text-xs"
+                />
+              </div>
+
+              {computedCommitment && (
+                <div className="font-mono text-[#525b6c] break-all">
+                  Computed SHA-256 Commitment: {computedCommitment}
+                </div>
+              )}
+
+              {onChainCommitment && (
+                <div
+                  className={`rounded-md border p-2.5 font-mono break-all ${
+                    computedCommitment === onChainCommitment
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                      : "border-amber-300 bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  Pending On-Chain Commitment: {onChainCommitment}
+                  {computedCommitment === onChainCommitment
+                    ? " (Matches current verdict, notes, and salt — ready to reveal)"
+                    : " (Mismatch with current inputs — restore original verdict/notes/salt to reveal)"}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-3">
-            <button
-              disabled={busy}
-              onClick={async () => {
-                const notesHashHex = await sha256HexFromText(notesText || verdict);
-                await execTx((addr) =>
-                  getLabQuorumClient().buildCastVerdictTx({
-                    reviewer: addr,
-                    bountyId: bounty.id,
-                    verdict,
-                    notesHashHex,
-                  })
-                );
-              }}
-              className="rounded-md bg-[#1e40af] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-            >
-              Sign &amp; Cast Verdict
-            </button>
+            {verdictMode === "direct" ? (
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  const notesHashHex = await sha256HexFromText(notesText || verdict);
+                  await execTx((addr) =>
+                    getLabQuorumClient().buildCastVerdictTx({
+                      reviewer: addr,
+                      bountyId: bounty.id,
+                      verdict,
+                      notesHashHex,
+                    })
+                  );
+                }}
+                className="rounded-md bg-[#1e40af] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              >
+                Sign &amp; Cast Verdict
+              </button>
+            ) : (
+              <>
+                <button
+                  disabled={busy || !computedCommitment || Boolean(onChainCommitment)}
+                  onClick={async () => {
+                    if (!computedCommitment) return;
+                    if (address && typeof window !== "undefined") {
+                      window.localStorage.setItem(
+                        `labquorum_cr_${bounty.id}_${address}`,
+                        JSON.stringify({ verdict, notesText, saltHex })
+                      );
+                    }
+                    await execTx((addr) =>
+                      getLabQuorumClient().buildCommitVerdictTx({
+                        reviewer: addr,
+                        bountyId: bounty.id,
+                        commitmentHex: computedCommitment,
+                      })
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#1e40af] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                >
+                  <Lock className="h-4 w-4" /> 1. Commit Blinded Verdict
+                </button>
+                <button
+                  disabled={
+                    busy ||
+                    !computedCommitment ||
+                    !onChainCommitment ||
+                    computedCommitment !== onChainCommitment
+                  }
+                  onClick={async () => {
+                    const notesHashHex = await sha256HexFromText(notesText || verdict);
+                    const cleanSalt = saltHex.trim().replace(/^0x/i, "");
+                    await execTx((addr) =>
+                      getLabQuorumClient().buildRevealVerdictTx({
+                        reviewer: addr,
+                        bountyId: bounty.id,
+                        verdict,
+                        notesHashHex,
+                        saltHex: cleanSalt,
+                      })
+                    );
+                    if (address && typeof window !== "undefined") {
+                      window.localStorage.removeItem(`labquorum_cr_${bounty.id}_${address}`);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#1e40af] bg-white px-4 py-2 text-sm font-medium text-[#1e40af] hover:bg-blue-50 disabled:opacity-50"
+                >
+                  <Eye className="h-4 w-4" /> 2. Reveal &amp; Settle
+                </button>
+              </>
+            )}
             <button
               disabled={busy}
               onClick={() =>

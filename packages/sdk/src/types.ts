@@ -63,6 +63,13 @@ export interface VerdictVote {
   cast_at: number;
 }
 
+export interface VerdictCommitment {
+  bounty_id: number;
+  reviewer: string;
+  commitment: string;
+  committed_at: number;
+}
+
 export interface Certificate {
   cert_id: number;
   bounty_id: number;
@@ -90,8 +97,17 @@ export interface BountyMetadata {
 export interface BountyDetail {
   bounty: Bounty;
   votes: VerdictVote[];
+  commitments?: VerdictCommitment[];
+  pending_commitments?: number;
   certificate?: Certificate;
   metadata?: BountyMetadata;
+}
+
+export interface PaginatedCertificates {
+  certificates: Certificate[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface PaginatedBounties {

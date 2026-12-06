@@ -10,16 +10,19 @@ import type {
   Bounty,
   BountyDetail,
   BountyMetadata,
+  BountyStatus,
   Certificate,
   DomainSteward,
   LabQuorumConfig,
   PaginatedBounties,
+  PaginatedCertificates,
   ProtocolStats,
   Reviewer,
   ReviewerStats,
   VerdictOutcome,
 } from "./types.js";
 import {
+  bytesToHex,
   decodeScVal,
   normalizeBountyFromRpc,
   normalizeCertFromRpc,
@@ -27,6 +30,7 @@ import {
   normalizeVoteFromRpc,
   scAddress,
   scBool,
+  scBountyStatus,
   scBytes32,
   scI128,
   scOptionAddress,
@@ -155,18 +159,57 @@ export class LabQuorumClient {
     return this.fetchJSON<BountyDetail>(`/api/v1/bounties/${id}`);
   }
 
+  getBountiesExportCsvUrl(params?: {
+    q?: string;
+    status?: string;
+    domain?: string;
+    sponsor?: string;
+    claimant?: string;
+  }): string {
+    const base = this.config.indexerUrl.replace(/\/+$/, "");
+    return `${base}/api/v1/bounties/export.csv${this.buildBountyQuery(params)}`;
+  }
+
+  async getHealth(): Promise<{
+    status: string;
+    service: string;
+    last_ledger: number;
+    contracts: Record<string, string>;
+  }> {
+    return this.fetchJSON("/health");
+  }
+
+  async listCertificatesPage(params?: {
+    artifactHash?: string;
+    domain?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedCertificates> {
+    const qs = new URLSearchParams();
+    if (params?.artifactHash) qs.set("artifact_hash", params.artifactHash);
+    if (params?.domain) qs.set("domain", params.domain);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return this.fetchJSON<PaginatedCertificates>(`/api/v1/certificates${suffix}`);
+  }
+
   async listCertificates(
-    filter?: string | { artifactHash?: string; domain?: string }
+    filter?: string | { artifactHash?: string; domain?: string; limit?: number; offset?: number }
   ): Promise<Certificate[]> {
     const opts = typeof filter === "string" ? { artifactHash: filter } : filter;
-    const qs = new URLSearchParams();
-    if (opts?.artifactHash) qs.set("artifact_hash", opts.artifactHash);
-    if (opts?.domain) qs.set("domain", opts.domain);
-    const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    const data = await this.fetchJSON<{ certificates: Certificate[] }>(
-      `/api/v1/certificates${suffix}`
-    );
+    const data = await this.listCertificatesPage(opts);
     return data.certificates;
+  }
+
+  async getCertificate(certId: number): Promise<Certificate> {
+    return this.fetchJSON<Certificate>(`/api/v1/certificates/${certId}`);
+  }
+
+  async getReviewer(address: string): Promise<Reviewer> {
+    return this.fetchJSON<Reviewer>(
+      `/api/v1/reviewers/${encodeURIComponent(address)}`
+    );
   }
 
   async getReviewerStats(address: string): Promise<ReviewerStats> {
@@ -283,6 +326,35 @@ export class LabQuorumClient {
     return Array.isArray(rawList)
       ? rawList.map((v) => normalizeVoteFromRpc(bountyId, v))
       : [];
+  }
+
+  async getBountiesByStatusFromRpc(
+    status: BountyStatus,
+    offset = 0,
+    limit = 25
+  ): Promise<Bounty[]> {
+    const rawList = await this.readContract<Record<string, unknown>[]>(
+      this.config.contracts.bountyEscrowId,
+      "get_bounties_by_status",
+      [scBountyStatus(status), scU64(offset), scU32(Math.min(limit, 25))]
+    );
+    return Array.isArray(rawList) ? rawList.map(normalizeBountyFromRpc) : [];
+  }
+
+  async getVerdictCommitmentFromRpc(
+    bountyId: number,
+    reviewer: string
+  ): Promise<string | null> {
+    const raw = await this.readContract<Uint8Array | string | null | undefined>(
+      this.config.contracts.bountyEscrowId,
+      "get_verdict_commitment",
+      [scU64(bountyId), scAddress(reviewer)]
+    );
+    if (!raw) return null;
+    if (raw instanceof Uint8Array) {
+      return bytesToHex(raw);
+    }
+    return String(raw).replace(/^0x/i, "").toLowerCase();
   }
 
   async getCertificateFromRpc(certId: number): Promise<Certificate | null> {
@@ -526,6 +598,18 @@ export class LabQuorumClient {
     );
   }
 
+  async buildBatchExpireBountiesTx(
+    caller: string,
+    bountyIds: number[]
+  ): Promise<Transaction> {
+    return this.buildContractTx(
+      caller,
+      this.config.contracts.bountyEscrowId,
+      "batch_expire_bounties",
+      [scAddress(caller), scVec(bountyIds.map((id) => scU64(id)))]
+    );
+  }
+
   async getDomainStewardFromRpc(domain: string): Promise<string | null> {
     const res = await this.readContract<string | null | undefined>(
       this.config.contracts.reviewerRegistryId,
@@ -577,6 +661,19 @@ export class LabQuorumClient {
       this.config.contracts.reviewerRegistryId,
       "set_reviewer_status",
       [scAddress(input.reviewer), scBool(input.active)]
+    );
+  }
+
+  async buildUpdateAffiliationHashTx(input: {
+    caller: string;
+    reviewer: string;
+    affiliationHashHex: string;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.caller,
+      this.config.contracts.reviewerRegistryId,
+      "update_affiliation_hash",
+      [scAddress(input.caller), scAddress(input.reviewer), scBytes32(input.affiliationHashHex)]
     );
   }
 
