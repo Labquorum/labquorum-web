@@ -60,6 +60,34 @@ export function scVerdictOutcome(outcome: VerdictOutcome): xdr.ScVal {
   return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(outcome)]);
 }
 
+export function scVec(items: xdr.ScVal[]): xdr.ScVal {
+  return xdr.ScVal.scvVec(items);
+}
+
+/**
+ * Computes the deterministic 65-byte SHA-256 commitment preimage expected by
+ * `BountyEscrow.commit_verdict` / `BountyEscrow.reveal_verdict`.
+ */
+export async function computeVerdictCommitmentHex(
+  verdict: VerdictOutcome,
+  notesHashHex: string,
+  saltHex: string
+): Promise<string> {
+  const tagMap: Record<VerdictOutcome, number> = {
+    Reproduced: 1,
+    FailedToReproduce: 2,
+    Inconclusive: 3,
+  };
+  const notes = hexToBytes32(notesHashHex);
+  const salt = hexToBytes32(saltHex);
+  const preimage = new Uint8Array(65);
+  preimage[0] = tagMap[verdict];
+  preimage.set(notes, 1);
+  preimage.set(salt, 33);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", preimage);
+  return bytesToHex(new Uint8Array(digest));
+}
+
 export function decodeScVal<T = unknown>(val: xdr.ScVal): T {
   return scValToNative(val) as T;
 }

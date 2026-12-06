@@ -7,16 +7,32 @@ import {
   type Certificate,
 } from "@labquorum/sdk";
 import { Download, ExternalLink, ShieldCheck } from "lucide-react";
-import { APP_CONFIG, getLabQuorumClient, shortAddr } from "@/lib/config";
+import { APP_CONFIG, DOMAINS, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromFile, sha256HexFromText } from "@/lib/hash";
 import { CopyButton } from "@/components/CopyButton";
 
 export default function VerifyArtifactPage() {
   const [hashInput, setHashInput] = useState("");
+  const [domainFilter, setDomainFilter] = useState("");
   const [certs, setCerts] = useState<Certificate[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function browseDomain(domain: string) {
+    setError(null);
+    setDomainFilter(domain);
+    setSearching(true);
+    const client = getLabQuorumClient();
+    try {
+      const list = await client.listCertificates({ domain: domain || undefined });
+      setCerts(list);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Domain lookup failed");
+    } finally {
+      setSearching(false);
+    }
+  }
 
   async function lookupHash(hex: string) {
     setError(null);
@@ -96,6 +112,18 @@ export default function VerifyArtifactPage() {
           >
             Try seeded Testnet Certificate #1
           </button>
+          <select
+            value={domainFilter}
+            onChange={(e) => browseDomain(e.target.value)}
+            className="rounded-md border border-[#dfdcd3] bg-white px-2.5 py-1 text-xs text-[#14181f]"
+          >
+            <option value="">Browse All Certificates by Domain...</option>
+            {DOMAINS.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.code} — {d.label}
+              </option>
+            ))}
+          </select>
         </div>
 
         {error && <div className="text-sm text-rose-700">{error}</div>}

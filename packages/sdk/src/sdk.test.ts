@@ -5,7 +5,9 @@ import {
   formatCertificatesBibtex,
   formatCertificatesCsv,
 } from "./citations.js";
+import { uploadFileToPinata } from "./ipfs.js";
 import {
+  computeVerdictCommitmentHex,
   decodeScVal,
   formatUSDC,
   hexToBytes32,
@@ -227,8 +229,60 @@ test("LabQuorumClient queries search, stewards, and builds top-up transactions v
       poolDeltaStroops: 20_000_000n,
     });
     assert.equal(tx2.operations.length, 1);
+
+    const txBatch = await client.buildBatchMintTx({
+      admin: signer,
+      recipients: [signer],
+      amountEachStroops: 1_000_000_000n,
+    });
+    assert.equal(txBatch.operations.length, 1);
+
+    const commitmentHex = await computeVerdictCommitmentHex(
+      "Reproduced",
+      "aa".repeat(32),
+      "bb".repeat(32)
+    );
+    assert.match(commitmentHex, /^[0-9a-f]{64}$/);
+    const txCommit = await client.buildCommitVerdictTx({
+      reviewer: signer,
+      bountyId: 2,
+      commitmentHex,
+    });
+    const txReveal = await client.buildRevealVerdictTx({
+      reviewer: signer,
+      bountyId: 2,
+      verdict: "Reproduced",
+      notesHashHex: "aa".repeat(32),
+      saltHex: "bb".repeat(32),
+    });
+    assert.equal(txCommit.operations.length, 1);
+    assert.equal(txReveal.operations.length, 1);
   } finally {
     rpcMutable.getAccount = origGetAccount;
     rpcMutable.prepareTransaction = origPrepare;
+  }
+});
+
+test("uploadFileToPinata computes local SHA-256 and handles Pinata responses", async () => {
+  const blob = new Blob(["labquorum-repro-archive"], { type: "text/plain" });
+  await assert.rejects(() => uploadFileToPinata(blob, "   "), /Pinata JWT is required/);
+
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = (async () =>
+      new Response("forbidden", { status: 403, statusText: "Forbidden" })) as typeof fetch;
+    await assert.rejects(() => uploadFileToPinata(blob, "jwt-secret", "report.txt"), /403/);
+
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ IpfsHash: "bafybeitestcid123" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })) as typeof fetch;
+    const uploaded = await uploadFileToPinata(blob, "jwt-secret", "report.txt");
+    assert.equal(uploaded.cid, "bafybeitestcid123");
+    assert.equal(uploaded.uri, "ipfs://bafybeitestcid123");
+    assert.match(uploaded.sha256Hex, /^[0-9a-f]{64}$/);
+  } finally {
+    globalThis.fetch = origFetch;
   }
 });

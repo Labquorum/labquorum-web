@@ -114,6 +114,13 @@ export interface ProtocolStats {
   last_ledger: number;
 }
 
+export interface ReviewerStats {
+  reviewer: Reviewer;
+  agreement_rate_pct: number;
+  verdicts_indexed: number;
+  recent_verdicts: VerdictVote[];
+}
+
 export interface LabQuorumContracts {
   reviewerRegistryId: string;
   replicationRegistryId: string;

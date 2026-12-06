@@ -16,6 +16,7 @@ import type {
   PaginatedBounties,
   ProtocolStats,
   Reviewer,
+  ReviewerStats,
   VerdictOutcome,
 } from "./types.js";
 import {
@@ -33,6 +34,7 @@ import {
   scSymbol,
   scU32,
   scU64,
+  scVec,
   scVerdictOutcome,
 } from "./xdr.js";
 
@@ -153,12 +155,24 @@ export class LabQuorumClient {
     return this.fetchJSON<BountyDetail>(`/api/v1/bounties/${id}`);
   }
 
-  async listCertificates(artifactHash?: string): Promise<Certificate[]> {
-    const qs = artifactHash ? `?artifact_hash=${encodeURIComponent(artifactHash)}` : "";
+  async listCertificates(
+    filter?: string | { artifactHash?: string; domain?: string }
+  ): Promise<Certificate[]> {
+    const opts = typeof filter === "string" ? { artifactHash: filter } : filter;
+    const qs = new URLSearchParams();
+    if (opts?.artifactHash) qs.set("artifact_hash", opts.artifactHash);
+    if (opts?.domain) qs.set("domain", opts.domain);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
     const data = await this.fetchJSON<{ certificates: Certificate[] }>(
-      `/api/v1/certificates${qs}`
+      `/api/v1/certificates${suffix}`
     );
     return data.certificates;
+  }
+
+  async getReviewerStats(address: string): Promise<ReviewerStats> {
+    return this.fetchJSON<ReviewerStats>(
+      `/api/v1/reviewers/${encodeURIComponent(address)}/stats`
+    );
   }
 
   async getCertificatesByArtifact(hash: string): Promise<Certificate[]> {
@@ -330,6 +344,19 @@ export class LabQuorumClient {
     );
   }
 
+  async buildBatchMintTx(input: {
+    admin: string;
+    recipients: string[];
+    amountEachStroops: bigint;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.admin,
+      this.config.contracts.testFaucetId,
+      "batch_mint",
+      [scVec(input.recipients.map(scAddress)), scI128(input.amountEachStroops)]
+    );
+  }
+
   async buildCreateBountyTx(input: {
     sponsor: string;
     title: string;
@@ -402,6 +429,40 @@ export class LabQuorumClient {
         scU64(input.bountyId),
         scVerdictOutcome(input.verdict),
         scBytes32(input.notesHashHex),
+      ]
+    );
+  }
+
+  async buildCommitVerdictTx(input: {
+    reviewer: string;
+    bountyId: number;
+    commitmentHex: string;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.reviewer,
+      this.config.contracts.bountyEscrowId,
+      "commit_verdict",
+      [scAddress(input.reviewer), scU64(input.bountyId), scBytes32(input.commitmentHex)]
+    );
+  }
+
+  async buildRevealVerdictTx(input: {
+    reviewer: string;
+    bountyId: number;
+    verdict: VerdictOutcome;
+    notesHashHex: string;
+    saltHex: string;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.reviewer,
+      this.config.contracts.bountyEscrowId,
+      "reveal_verdict",
+      [
+        scAddress(input.reviewer),
+        scU64(input.bountyId),
+        scVerdictOutcome(input.verdict),
+        scBytes32(input.notesHashHex),
+        scBytes32(input.saltHex),
       ]
     );
   }

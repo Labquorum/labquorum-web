@@ -2,17 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatUSDC, type Bounty } from "@labquorum/sdk";
+import { formatUSDC, type Bounty, type Certificate, type ReviewerStats } from "@labquorum/sdk";
 import { Activity, AlertTriangle, CheckCircle2, Clock } from "lucide-react";
-import { getLabQuorumClient, shortAddr } from "@/lib/config";
+import { DOMAINS, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { useWallet } from "@/components/WalletContext";
 
-type Tab = "sponsor" | "claimant" | "review";
+type Tab = "sponsor" | "claimant" | "review" | "certificates";
 
 export default function DashboardPage() {
   const { address, connect } = useWallet();
   const [tab, setTab] = useState<Tab>("sponsor");
   const [bounties, setBounties] = useState<Bounty[]>([]);
+  const [certs, setCerts] = useState<Certificate[]>([]);
+  const [certDomain, setCertDomain] = useState("");
+  const [revStats, setRevStats] = useState<ReviewerStats | null>(null);
   const [isReviewer, setIsReviewer] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -27,12 +30,16 @@ export default function DashboardPage() {
         if (!all && client.config.contracts.bountyEscrowId) {
           all = await client.listBountiesFromRpc(25).catch(() => []);
         }
-        const rev = client.config.contracts.reviewerRegistryId
-          ? await client.getReviewerFromRpc(address!).catch(() => null)
-          : null;
+        const [rev, rStats] = await Promise.all([
+          client.config.contracts.reviewerRegistryId
+            ? client.getReviewerFromRpc(address!).catch(() => null)
+            : Promise.resolve(null),
+          client.getReviewerStats(address!).catch(() => null),
+        ]);
         if (!active) return;
         setBounties(all ?? []);
-        setIsReviewer(Boolean(rev?.active));
+        setRevStats(rStats);
+        setIsReviewer(Boolean(rev?.active || rStats?.reviewer?.active));
       } finally {
         if (active) setLoading(false);
       }
@@ -42,6 +49,22 @@ export default function DashboardPage() {
       active = false;
     };
   }, [address]);
+
+  useEffect(() => {
+    if (!address || tab !== "certificates") return;
+    let active = true;
+    getLabQuorumClient()
+      .listCertificates({ domain: certDomain || undefined })
+      .then((list) => {
+        if (active) setCerts(list);
+      })
+      .catch(() => {
+        if (active) setCerts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [address, tab, certDomain]);
 
   if (!address) {
     return (
@@ -76,16 +99,22 @@ export default function DashboardPage() {
             <Activity className="h-6 w-6 text-[#1e40af]" /> My Activity
           </h1>
           <p className="text-xs font-mono text-[#525b6c] mt-1">
-            {address} {isReviewer ? "· Accredited Reviewer" : ""}
+            {address}{" "}
+            {isReviewer
+              ? revStats
+                ? `· Accredited Reviewer (${revStats.agreement_rate_pct.toFixed(0)}% agreement)`
+                : "· Accredited Reviewer"
+              : ""}
           </p>
         </div>
 
-        <div className="flex gap-2 rounded-lg border border-[#dfdcd3] bg-white p-1">
+        <div className="flex flex-wrap gap-2 rounded-lg border border-[#dfdcd3] bg-white p-1">
           {(
             [
               ["sponsor", "Sponsored"],
               ["claimant", "Claimed Bonds"],
               ["review", "Needs Review"],
+              ["certificates", "Certificates"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -101,7 +130,54 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {loading ? (
+      {tab === "certificates" ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#525b6c]">
+              Indexed Replication Certificates ({certs.length})
+            </h2>
+            <select
+              value={certDomain}
+              onChange={(e) => setCertDomain(e.target.value)}
+              className="rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 text-sm"
+            >
+              <option value="">All Domains</option>
+              {DOMAINS.map((d) => (
+                <option key={d.code} value={d.code}>
+                  {d.code} — {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {certs.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#dfdcd3] bg-white p-8 text-center text-sm text-[#525b6c]">
+              No certificates indexed for this domain filter.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {certs.map((c) => (
+                <Link
+                  key={c.cert_id}
+                  href={`/bounties/${c.bounty_id}`}
+                  className="rounded-xl border border-[#dfdcd3] bg-white p-4 hover:border-[#1e40af] flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="text-xs font-mono text-[#525b6c]">
+                      Certificate #{c.cert_id} · {c.domain} · {c.outcome}
+                    </div>
+                    <div className="text-xs font-mono text-[#14181f]">
+                      Artifact {c.artifact_hash.slice(0, 16)}… · Replicator {shortAddr(c.replicator)}
+                    </div>
+                  </div>
+                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-800">
+                    {c.quorum_votes} votes
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : loading ? (
         <div className="h-44 rounded-xl border border-[#dfdcd3] bg-white animate-pulse" />
       ) : filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#dfdcd3] bg-white p-8 text-center text-sm text-[#525b6c]">
