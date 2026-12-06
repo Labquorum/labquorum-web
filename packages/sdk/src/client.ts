@@ -1,0 +1,323 @@
+import {
+  Account,
+  Contract,
+  Transaction,
+  TransactionBuilder,
+  rpc,
+  xdr,
+} from "@stellar/stellar-sdk";
+import type {
+  Bounty,
+  BountyDetail,
+  BountyMetadata,
+  Certificate,
+  LabQuorumConfig,
+  ProtocolStats,
+  Reviewer,
+  VerdictOutcome,
+} from "./types.js";
+import {
+  decodeScVal,
+  scAddress,
+  scBytes32,
+  scI128,
+  scString,
+  scSymbol,
+  scU32,
+  scU64,
+  scVerdictOutcome,
+} from "./xdr.js";
+
+const DUMMY_READ_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+
+export class LabQuorumClient {
+  public readonly rpcServer: rpc.Server;
+  public readonly config: LabQuorumConfig;
+
+  constructor(config: LabQuorumConfig) {
+    this.config = config;
+    this.rpcServer = new rpc.Server(config.rpcUrl, {
+      allowHttp: config.rpcUrl.startsWith("http://"),
+    });
+  }
+
+  private async fetchJSON<T>(path: string, init?: RequestInit): Promise<T> {
+    const base = this.config.indexerUrl.replace(/\/+$/, "");
+    const res = await fetch(`${base}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init?.headers ?? {}),
+      },
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Indexer HTTP ${res.status}: ${body || res.statusText}`);
+    }
+    return (await res.json()) as T;
+  }
+
+  async getStats(): Promise<ProtocolStats> {
+    return this.fetchJSON<ProtocolStats>("/api/v1/stats");
+  }
+
+  async listBounties(params?: {
+    status?: string;
+    domain?: string;
+    sponsor?: string;
+    claimant?: string;
+  }): Promise<Bounty[]> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    if (params?.domain) qs.set("domain", params.domain);
+    if (params?.sponsor) qs.set("sponsor", params.sponsor);
+    if (params?.claimant) qs.set("claimant", params.claimant);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    const data = await this.fetchJSON<{ bounties: Bounty[] }>(
+      `/api/v1/bounties${suffix}`
+    );
+    return data.bounties;
+  }
+
+  async getBountyDetail(id: number): Promise<BountyDetail> {
+    return this.fetchJSON<BountyDetail>(`/api/v1/bounties/${id}`);
+  }
+
+  async listCertificates(artifactHash?: string): Promise<Certificate[]> {
+    const qs = artifactHash ? `?artifact_hash=${encodeURIComponent(artifactHash)}` : "";
+    const data = await this.fetchJSON<{ certificates: Certificate[] }>(
+      `/api/v1/certificates${qs}`
+    );
+    return data.certificates;
+  }
+
+  async getCertificatesByArtifact(hash: string): Promise<Certificate[]> {
+    const data = await this.fetchJSON<{ certificates: Certificate[] }>(
+      `/api/v1/certificates/by-artifact/${encodeURIComponent(hash)}`
+    );
+    return data.certificates;
+  }
+
+  async listReviewers(domain?: string, activeOnly = true): Promise<Reviewer[]> {
+    const qs = new URLSearchParams();
+    if (domain) qs.set("domain", domain);
+    if (activeOnly) qs.set("active", "true");
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    const data = await this.fetchJSON<{ reviewers: Reviewer[] }>(
+      `/api/v1/reviewers${suffix}`
+    );
+    return data.reviewers;
+  }
+
+  async saveMetadata(
+    meta: Omit<BountyMetadata, "created_at">
+  ): Promise<BountyMetadata> {
+    return this.fetchJSON<BountyMetadata>("/api/v1/bounties/metadata", {
+      method: "POST",
+      body: JSON.stringify(meta),
+    });
+  }
+
+  async verifyArtifactContent(content: string): Promise<{
+    sha256: string;
+    matching_certs: number;
+    certificates: Certificate[];
+  }> {
+    return this.fetchJSON("/api/v1/verify-artifact", {
+      method: "POST",
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async readContract<T = unknown>(
+    contractId: string,
+    method: string,
+    args: xdr.ScVal[] = []
+  ): Promise<T> {
+    const contract = new Contract(contractId);
+    const tx = new TransactionBuilder(new Account(DUMMY_READ_ACCOUNT, "0"), {
+      fee: "100",
+      networkPassphrase: this.config.networkPassphrase,
+    })
+      .addOperation(contract.call(method, ...args))
+      .setTimeout(30)
+      .build();
+
+    const sim = await this.rpcServer.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) {
+      throw new Error(`Contract read ${method} failed: ${sim.error}`);
+    }
+    if (!sim.result?.retval) {
+      throw new Error(`Contract read ${method} returned no value`);
+    }
+    return decodeScVal<T>(sim.result.retval);
+  }
+
+  async getUsdcBalance(address: string): Promise<bigint> {
+    const bal = await this.readContract<bigint | number>(
+      this.config.contracts.testFaucetId,
+      "balance",
+      [scAddress(address)]
+    );
+    return BigInt(bal);
+  }
+
+  async getOnChainBountyCount(): Promise<number> {
+    const cnt = await this.readContract<bigint | number>(
+      this.config.contracts.bountyEscrowId,
+      "bounty_count"
+    );
+    return Number(cnt);
+  }
+
+  async buildContractTx(
+    sourceAddress: string,
+    contractId: string,
+    method: string,
+    args: xdr.ScVal[]
+  ): Promise<Transaction> {
+    const account = await this.rpcServer.getAccount(sourceAddress);
+    const contract = new Contract(contractId);
+    const rawTx = new TransactionBuilder(account, {
+      fee: "100000",
+      networkPassphrase: this.config.networkPassphrase,
+    })
+      .addOperation(contract.call(method, ...args))
+      .setTimeout(120)
+      .build();
+
+    return await this.rpcServer.prepareTransaction(rawTx);
+  }
+
+  async buildFaucetDripTx(recipient: string): Promise<Transaction> {
+    return this.buildContractTx(
+      recipient,
+      this.config.contracts.testFaucetId,
+      "faucet_drip",
+      [scAddress(recipient)]
+    );
+  }
+
+  async buildCreateBountyTx(input: {
+    sponsor: string;
+    title: string;
+    artifactHashHex: string;
+    rubricUri: string;
+    domain: string;
+    rewardStroops: bigint;
+    reviewerPoolStroops: bigint;
+    requiredQuorum: number;
+    claimDeadlineUnix: number;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.sponsor,
+      this.config.contracts.bountyEscrowId,
+      "create_bounty",
+      [
+        scAddress(input.sponsor),
+        scString(input.title),
+        scBytes32(input.artifactHashHex),
+        scString(input.rubricUri),
+        scSymbol(input.domain),
+        scI128(input.rewardStroops),
+        scI128(input.reviewerPoolStroops),
+        scU32(input.requiredQuorum),
+        scU64(input.claimDeadlineUnix),
+      ]
+    );
+  }
+
+  async buildClaimBountyTx(claimant: string, bountyId: number): Promise<Transaction> {
+    return this.buildContractTx(
+      claimant,
+      this.config.contracts.bountyEscrowId,
+      "claim_bounty",
+      [scAddress(claimant), scU64(bountyId)]
+    );
+  }
+
+  async buildSubmitReplicationTx(input: {
+    claimant: string;
+    bountyId: number;
+    reportHashHex: string;
+    reportUri: string;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.claimant,
+      this.config.contracts.bountyEscrowId,
+      "submit_replication",
+      [
+        scAddress(input.claimant),
+        scU64(input.bountyId),
+        scBytes32(input.reportHashHex),
+        scString(input.reportUri),
+      ]
+    );
+  }
+
+  async buildCastVerdictTx(input: {
+    reviewer: string;
+    bountyId: number;
+    verdict: VerdictOutcome;
+    notesHashHex: string;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.reviewer,
+      this.config.contracts.bountyEscrowId,
+      "cast_verdict",
+      [
+        scAddress(input.reviewer),
+        scU64(input.bountyId),
+        scVerdictOutcome(input.verdict),
+        scBytes32(input.notesHashHex),
+      ]
+    );
+  }
+
+  async buildCancelBountyTx(sponsor: string, bountyId: number): Promise<Transaction> {
+    return this.buildContractTx(
+      sponsor,
+      this.config.contracts.bountyEscrowId,
+      "cancel_bounty",
+      [scAddress(sponsor), scU64(bountyId)]
+    );
+  }
+
+  async buildSlashExpiredClaimTx(caller: string, bountyId: number): Promise<Transaction> {
+    return this.buildContractTx(
+      caller,
+      this.config.contracts.bountyEscrowId,
+      "slash_expired_claim",
+      [scAddress(caller), scU64(bountyId)]
+    );
+  }
+
+  async buildExpireBountyTx(caller: string, bountyId: number): Promise<Transaction> {
+    return this.buildContractTx(
+      caller,
+      this.config.contracts.bountyEscrowId,
+      "expire_bounty",
+      [scAddress(caller), scU64(bountyId)]
+    );
+  }
+
+  async submitSignedXdr(signedXdr: string): Promise<rpc.Api.GetSuccessfulTransactionResponse> {
+    const tx = TransactionBuilder.fromXDR(signedXdr, this.config.networkPassphrase);
+    const sendRes = await this.rpcServer.sendTransaction(tx);
+    if (sendRes.status === "ERROR") {
+      throw new Error(`Transaction rejected: ${JSON.stringify(sendRes.errorResult)}`);
+    }
+
+    for (let i = 0; i < 20; i++) {
+      const getRes = await this.rpcServer.getTransaction(sendRes.hash);
+      if (getRes.status === "SUCCESS") {
+        return getRes;
+      }
+      if (getRes.status === "FAILED") {
+        throw new Error(`Transaction failed on ledger ${getRes.ledger}`);
+      }
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    throw new Error(`Timed out waiting for transaction ${sendRes.hash}`);
+  }
+}

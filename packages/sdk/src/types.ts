@@ -1,0 +1,114 @@
+export type BountyStatus =
+  | "Open"
+  | "Claimed"
+  | "Submitted"
+  | "Finalized"
+  | "Expired"
+  | "Cancelled";
+
+export type VerdictOutcome =
+  | "Reproduced"
+  | "FailedToReproduce"
+  | "Inconclusive";
+
+export type AcademicDomain = "CS_SYS" | "STEM" | "BIOMED" | "ECON" | "OER" | "ALL";
+
+export interface Reviewer {
+  address: string;
+  domain: string;
+  affiliation_hash: string;
+  active: boolean;
+  verdicts_submitted: number;
+  quorum_agreements: number;
+  registered_at: number;
+}
+
+export interface Bounty {
+  id: number;
+  sponsor: string;
+  title: string;
+  artifact_hash: string;
+  rubric_uri: string;
+  domain: string;
+  reward_amount: number;
+  reviewer_pool: number;
+  required_quorum: number;
+  claim_deadline: number;
+  status: BountyStatus;
+  claimant?: string;
+  claim_bond_held: number;
+  claim_expires_at: number;
+  report_hash?: string;
+  report_uri?: string;
+  review_expires_at: number;
+  reproduced_votes: number;
+  failed_votes: number;
+  inconclusive_votes: number;
+  final_outcome?: VerdictOutcome;
+  certificate_id?: number;
+  created_at: number;
+}
+
+export interface VerdictVote {
+  bounty_id: number;
+  reviewer: string;
+  verdict: VerdictOutcome;
+  notes_hash: string;
+  cast_at: number;
+}
+
+export interface Certificate {
+  cert_id: number;
+  bounty_id: number;
+  artifact_hash: string;
+  target_uri: string;
+  report_hash: string;
+  report_uri: string;
+  domain: string;
+  replicator: string;
+  outcome: VerdictOutcome;
+  quorum_votes: number;
+  issued_at: number;
+  disputed: boolean;
+}
+
+export interface BountyMetadata {
+  artifact_hash: string;
+  doi: string;
+  repo_url: string;
+  summary: string;
+  reproduction_steps: string;
+  created_at: string;
+}
+
+export interface BountyDetail {
+  bounty: Bounty;
+  votes: VerdictVote[];
+  certificate?: Certificate;
+  metadata?: BountyMetadata;
+}
+
+export interface ProtocolStats {
+  total_bounties: number;
+  open_bounties: number;
+  finalized_bounties: number;
+  total_certificates: number;
+  active_reviewers: number;
+  total_escrowed: number;
+  total_paid_out: number;
+  last_ledger: number;
+}
+
+export interface LabQuorumContracts {
+  reviewerRegistryId: string;
+  replicationRegistryId: string;
+  bountyEscrowId: string;
+  testFaucetId: string;
+}
+
+export interface LabQuorumConfig {
+  rpcUrl: string;
+  networkPassphrase: string;
+  indexerUrl: string;
+  contracts: LabQuorumContracts;
+}
