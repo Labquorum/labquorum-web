@@ -1,0 +1,20 @@
+# Replicating & Reviewing
+
+## For Replicators (Students, TAs, Researchers)
+
+1. Browse `Open` bounties on the home feed and review the rubric, DOI, and reproduction steps.
+2. Ensure you hold enough USDC to cover the 10% anti-sybil bond (minimum 5 USDC).
+3. Click **Claim Bounty** and sign `claim_bounty`. You now hold an exclusive 7-day window.
+4. Run the experiment locally, capture logs, checksums, and outputs, and publish your report to IPFS or a pinned GitHub Gist.
+5. Hash your report and submit `report_hash` + `report_uri` before the 7-day claim window expires.
+6. Once the reviewer quorum finalizes `Reproduced` or `FailedToReproduce`, your reward plus your 10% bond arrive automatically in your wallet.
+
+## For Accredited Reviewers
+
+1. Only addresses registered in `reviewer_registry` for the matching domain (or `ALL`) can vote.
+2. Conflict-of-interest checks prevent the sponsor or claimant from voting on their own bounty.
+3. Open a `Submitted` bounty, run or audit the replicator's evidence against the rubric, and submit `cast_verdict`:
+   - **`Reproduced`**: The artifact runs and matches the stated scientific/curriculum claims.
+   - **`FailedToReproduce`**: The replicator followed the rubric rigorously and demonstrated a genuine non-reproduction.
+   - **`Inconclusive`**: The submission is incomplete, untested, or spam.
+4. Reviewers in the winning quorum split `reviewer_pool` equally.
