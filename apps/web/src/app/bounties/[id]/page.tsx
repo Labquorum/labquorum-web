@@ -26,11 +26,32 @@ export default function BountyDetailPage() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    setErr(null);
+    const client = getLabQuorumClient();
     try {
-      const data = await getLabQuorumClient().getBountyDetail(bountyId);
+      const data = await client.getBountyDetail(bountyId);
       setDetail(data);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed to load bounty");
+    } catch {
+      try {
+        const bounty = await client.getBountyFromRpc(bountyId);
+        if (!bounty) {
+          setErr("Bounty not found on Stellar Testnet.");
+          return;
+        }
+        const [votes, certificate] = await Promise.all([
+          client.getVotesFromRpc(bountyId).catch(() => []),
+          bounty.certificate_id
+            ? client.getCertificateFromRpc(bounty.certificate_id).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        setDetail({
+          bounty,
+          votes,
+          certificate: certificate ?? undefined,
+        });
+      } catch (rpcErr) {
+        setErr(rpcErr instanceof Error ? rpcErr.message : "Failed to load bounty");
+      }
     } finally {
       setLoading(false);
     }

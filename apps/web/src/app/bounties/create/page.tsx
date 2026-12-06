@@ -40,6 +40,26 @@ export default function CreateBountyPage() {
     setArtifactHash(digest);
   }
 
+  async function handleDoiLookup() {
+    if (!doi.trim()) return;
+    setErrMsg(null);
+    setStatusMsg("Fetching Crossref DOI metadata...");
+    try {
+      const res = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi.trim())}`);
+      if (!res.ok) throw new Error("DOI not found on Crossref");
+      const json = (await res.json()) as { message?: { title?: string[]; URL?: string } };
+      const crTitle = json.message?.title?.[0];
+      if (crTitle && !title) setTitle(`Reproduce: ${crTitle}`);
+      if (json.message?.URL && !rubricUri) setRubricUri(json.message.URL);
+      const digest = await sha256HexFromText(`${doi.trim()}\n${crTitle ?? title}`);
+      if (!artifactHash) setArtifactHash(digest);
+      setStatusMsg("Loaded metadata from Crossref.");
+    } catch (e) {
+      setStatusMsg(null);
+      setErrMsg(e instanceof Error ? e.message : "Crossref lookup failed");
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrMsg(null);
@@ -226,7 +246,16 @@ export default function CreateBountyPage() {
 
         <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-[#dfdcd3]">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#525b6c]">DOI / Reference (Off-chain)</label>
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-[#525b6c]">DOI / Reference (Off-chain)</label>
+              <button
+                type="button"
+                onClick={handleDoiLookup}
+                className="text-xs text-[#1e40af] hover:underline"
+              >
+                Lookup DOI
+              </button>
+            </div>
             <input
               value={doi}
               onChange={(e) => setDoi(e.target.value)}

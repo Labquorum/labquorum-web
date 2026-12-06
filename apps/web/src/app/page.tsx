@@ -28,8 +28,8 @@ export default function HomePage() {
     async function load() {
       setLoading(true);
       setError(null);
+      const client = getLabQuorumClient();
       try {
-        const client = getLabQuorumClient();
         const [st, list] = await Promise.all([
           client.getStats(),
           client.listBounties({ status: statusFilter, domain: domainFilter }),
@@ -37,9 +37,34 @@ export default function HomePage() {
         if (!active) return;
         setStats(st);
         setBounties(list);
-      } catch (err) {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : "Failed to reach indexer");
+      } catch {
+        try {
+          const allRpc = await client.listBountiesFromRpc(25);
+          if (!active) return;
+          const filtered = allRpc.filter(
+            (b) =>
+              (!statusFilter || b.status === statusFilter) &&
+              (!domainFilter || b.domain === domainFilter)
+          );
+          setBounties(filtered);
+          setStats({
+            total_bounties: allRpc.length,
+            open_bounties: allRpc.filter((b) => b.status === "Open").length,
+            finalized_bounties: allRpc.filter((b) => b.status === "Finalized").length,
+            total_certificates: allRpc.filter((b) => b.certificate_id).length,
+            active_reviewers: 0,
+            total_escrowed: allRpc
+              .filter((b) => ["Open", "Claimed", "Submitted"].includes(b.status))
+              .reduce((acc, b) => acc + b.reward_amount + b.reviewer_pool + b.claim_bond_held, 0),
+            total_paid_out: allRpc
+              .filter((b) => b.status === "Finalized")
+              .reduce((acc, b) => acc + b.reward_amount + b.reviewer_pool, 0),
+            last_ledger: 0,
+          });
+        } catch (rpcErr) {
+          if (!active) return;
+          setError(rpcErr instanceof Error ? rpcErr.message : "Failed to query Stellar Testnet RPC");
+        }
       } finally {
         if (active) setLoading(false);
       }

@@ -15,11 +15,17 @@ export default function VerifyArtifactPage() {
   async function lookupHash(hex: string) {
     setError(null);
     setSearching(true);
+    const client = getLabQuorumClient();
     try {
       const clean = hex.trim().replace(/^0x/i, "").toLowerCase();
       setHashInput(clean);
-      const list = await getLabQuorumClient().getCertificatesByArtifact(clean);
-      setCerts(list);
+      try {
+        const list = await client.getCertificatesByArtifact(clean);
+        setCerts(list);
+      } catch {
+        const list = await client.getCertificatesByArtifactFromRpc(clean);
+        setCerts(list);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lookup failed");
     } finally {
@@ -104,6 +110,17 @@ export default function VerifyArtifactPage() {
               </div>
             </div>
           ))}
+
+          {hashInput.length === 64 && (
+            <div className="rounded-xl border border-[#dfdcd3] bg-stone-50 p-4 space-y-2 text-xs">
+              <div className="font-semibold text-[#14181f]">Embed Verification Badge in Academic README</div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/badge/${hashInput}`} alt="LabQuorum verification badge" className="h-5" />
+              <code className="block rounded bg-white border border-[#dfdcd3] p-2 font-mono overflow-x-auto">
+                {`![LabQuorum Status](https://labquorum.vercel.app/api/badge/${hashInput})`}
+              </code>
+            </div>
+          )}
         </div>
       )}
     </div>
