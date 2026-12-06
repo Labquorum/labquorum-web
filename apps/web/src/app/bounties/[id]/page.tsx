@@ -32,6 +32,7 @@ export default function BountyDetailPage() {
   const [verdict, setVerdict] = useState<VerdictOutcome>("Reproduced");
   const [notesText, setNotesText] = useState("");
   const [topUpUsdc, setTopUpUsdc] = useState("25");
+  const [topUpPoolUsdc, setTopUpPoolUsdc] = useState("0");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -192,27 +193,45 @@ export default function BountyDetailPage() {
             </button>
             {address === bounty.sponsor && (
               <>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <input
                     value={topUpUsdc}
                     onChange={(e) => setTopUpUsdc(e.target.value)}
-                    placeholder="USDC"
+                    placeholder="Reward USDC"
+                    title="Additional Replicator Reward (USDC)"
+                    className="w-20 rounded-md border border-[#dfdcd3] px-2.5 py-2 text-xs font-mono"
+                  />
+                  <input
+                    value={topUpPoolUsdc}
+                    onChange={(e) => setTopUpPoolUsdc(e.target.value)}
+                    placeholder="Pool USDC"
+                    title="Optional Reviewer Pool Top-Up (USDC)"
                     className="w-20 rounded-md border border-[#dfdcd3] px-2.5 py-2 text-xs font-mono"
                   />
                   <button
                     disabled={busy}
                     onClick={() =>
-                      execTx((addr) =>
-                        getLabQuorumClient().buildTopUpBountyTx({
-                          sponsor: addr,
-                          bountyId: bounty.id,
-                          additionalStroops: parseUSDCToStroops(topUpUsdc),
-                        })
-                      )
+                      execTx((addr) => {
+                        const rewardDelta = parseUSDCToStroops(topUpUsdc || "0");
+                        const poolDelta = parseUSDCToStroops(topUpPoolUsdc || "0");
+                        const client = getLabQuorumClient();
+                        return poolDelta > 0n
+                          ? client.buildTopUpBountyWithPoolTx({
+                              sponsor: addr,
+                              bountyId: bounty.id,
+                              rewardDeltaStroops: rewardDelta,
+                              poolDeltaStroops: poolDelta,
+                            })
+                          : client.buildTopUpBountyTx({
+                              sponsor: addr,
+                              bountyId: bounty.id,
+                              additionalStroops: rewardDelta,
+                            });
+                      })
                     }
                     className="rounded-md border border-[#1e40af] px-3 py-2 text-sm font-medium text-[#1e40af] hover:bg-blue-50 disabled:opacity-50"
                   >
-                    Top Up Reward
+                    Top Up
                   </button>
                 </div>
                 <button

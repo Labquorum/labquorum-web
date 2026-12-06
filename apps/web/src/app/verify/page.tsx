@@ -6,8 +6,8 @@ import {
   formatCertificatesCsv,
   type Certificate,
 } from "@labquorum/sdk";
-import { Download, ShieldCheck } from "lucide-react";
-import { getLabQuorumClient, shortAddr } from "@/lib/config";
+import { Download, ExternalLink, ShieldCheck } from "lucide-react";
+import { APP_CONFIG, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromFile, sha256HexFromText } from "@/lib/hash";
 import { CopyButton } from "@/components/CopyButton";
@@ -184,6 +184,34 @@ export default function VerifyArtifactPage() {
           )}
         </div>
       )}
+
+      <div className="rounded-xl border border-[#dfdcd3] bg-white p-5 space-y-2 text-xs">
+        <div className="font-semibold text-[#14181f]">
+          Syndication Feeds &amp; OpenAPI 3.1 Specification
+        </div>
+        <p className="text-[#525b6c]">
+          Subscribe automated institutional audit dashboards to newly minted replication certificates or
+          integrate via OpenAPI 3.1.
+        </p>
+        <div className="flex flex-wrap gap-4 pt-1 font-mono">
+          {[
+            { label: "Atom XML Feed", path: "/api/v1/certificates/feed.xml" },
+            { label: "JSON Feed 1.1", path: "/api/v1/certificates/feed.json" },
+            { label: "OpenAPI 3.1 YAML", path: "/openapi.yaml" },
+            { label: "Interactive API Docs", path: "/docs" },
+          ].map((item) => (
+            <a
+              key={item.path}
+              href={`${APP_CONFIG.indexerUrl.replace(/\/+$/, "")}${item.path}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[#1e40af] hover:underline"
+            >
+              {item.label} <ExternalLink className="h-3 w-3" />
+            </a>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

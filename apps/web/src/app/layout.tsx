@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { WalletProvider } from "@/components/WalletContext";
 import { Navbar } from "@/components/Navbar";
+import { APP_CONFIG } from "@/lib/config";
 
 export const metadata: Metadata = {
   title: "LabQuorum — Open-Science & Curriculum Replication Protocol on Stellar",
@@ -23,9 +24,35 @@ export default function RootLayout({
             {children}
           </main>
           <footer className="border-t border-[#dfdcd3] bg-white py-6 text-xs text-[#525b6c]">
-            <div className="mx-auto max-w-6xl px-4 flex flex-wrap justify-between gap-2">
+            <div className="mx-auto max-w-6xl px-4 flex flex-wrap justify-between items-center gap-3">
               <span>LabQuorum · Soroban Open-Science Replication Protocol</span>
-              <span>Stellar Testnet · Apache-2.0 Open Source</span>
+              <div className="flex flex-wrap items-center gap-4 font-mono">
+                <a
+                  href={`${APP_CONFIG.indexerUrl.replace(/\/+$/, "")}/api/v1/certificates/feed.xml`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[#1e40af] hover:underline"
+                >
+                  Atom Feed
+                </a>
+                <a
+                  href={`${APP_CONFIG.indexerUrl.replace(/\/+$/, "")}/openapi.yaml`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[#1e40af] hover:underline"
+                >
+                  OpenAPI 3.1
+                </a>
+                <a
+                  href={`${APP_CONFIG.indexerUrl.replace(/\/+$/, "")}/docs`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-[#1e40af] hover:underline"
+                >
+                  API Docs
+                </a>
+                <span>Stellar Testnet · Apache-2.0</span>
+              </div>
             </div>
           </footer>
         </WalletProvider>
