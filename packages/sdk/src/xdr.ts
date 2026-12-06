@@ -1,5 +1,12 @@
 import { Address, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
-import type { VerdictOutcome } from "./types.js";
+import type {
+  Bounty,
+  BountyStatus,
+  Certificate,
+  Reviewer,
+  VerdictOutcome,
+  VerdictVote,
+} from "./types.js";
 
 export function hexToBytes32(hexStr: string): Buffer {
   const clean = hexStr.trim().replace(/^0x/i, "");
@@ -63,4 +70,99 @@ export function parseUSDCToStroops(amount: string | number): bigint {
     throw new Error(`Invalid USDC amount: ${amount}`);
   }
   return BigInt(Math.round(num * 1e7));
+}
+
+function normalizeEnumString(raw: unknown): string {
+  if (Array.isArray(raw) && raw.length > 0) {
+    return String(raw[0]);
+  }
+  return String(raw ?? "");
+}
+
+function normalizeHash(raw: unknown): string | undefined {
+  if (!raw) return undefined;
+  if (raw instanceof Uint8Array || Buffer.isBuffer(raw)) {
+    return bytesToHex(raw);
+  }
+  if (typeof raw === "string") {
+    return raw.replace(/^0x/i, "").toLowerCase();
+  }
+  return undefined;
+}
+
+export function normalizeBountyFromRpc(raw: Record<string, unknown>): Bounty {
+  const outcomeStr = normalizeEnumString(raw.final_outcome);
+  return {
+    id: Number(raw.id ?? 0),
+    sponsor: String(raw.sponsor ?? ""),
+    title: String(raw.title ?? ""),
+    artifact_hash: normalizeHash(raw.artifact_hash) ?? "",
+    rubric_uri: String(raw.rubric_uri ?? ""),
+    domain: String(raw.domain ?? ""),
+    reward_amount: Number(raw.reward_amount ?? 0),
+    reviewer_pool: Number(raw.reviewer_pool ?? 0),
+    required_quorum: Number(raw.required_quorum ?? 0),
+    claim_deadline: Number(raw.claim_deadline ?? 0),
+    status: normalizeEnumString(raw.status) as BountyStatus,
+    claimant: raw.claimant ? String(raw.claimant) : undefined,
+    claim_bond_held: Number(raw.claim_bond_held ?? 0),
+    claim_expires_at: Number(raw.claim_expires_at ?? 0),
+    report_hash: normalizeHash(raw.report_hash),
+    report_uri: raw.report_uri ? String(raw.report_uri) : undefined,
+    review_expires_at: Number(raw.review_expires_at ?? 0),
+    reproduced_votes: Number(raw.reproduced_votes ?? 0),
+    failed_votes: Number(raw.failed_votes ?? 0),
+    inconclusive_votes: Number(raw.inconclusive_votes ?? 0),
+    final_outcome:
+      outcomeStr && outcomeStr !== "Pending"
+        ? (outcomeStr as VerdictOutcome)
+        : undefined,
+    certificate_id:
+      raw.certificate_id !== null && raw.certificate_id !== undefined
+        ? Number(raw.certificate_id)
+        : undefined,
+    created_at: Number(raw.created_at ?? 0),
+  };
+}
+
+export function normalizeCertFromRpc(raw: Record<string, unknown>): Certificate {
+  return {
+    cert_id: Number(raw.cert_id ?? 0),
+    bounty_id: Number(raw.bounty_id ?? 0),
+    artifact_hash: normalizeHash(raw.artifact_hash) ?? "",
+    target_uri: String(raw.target_uri ?? ""),
+    report_hash: normalizeHash(raw.report_hash) ?? "",
+    report_uri: String(raw.report_uri ?? ""),
+    domain: String(raw.domain ?? ""),
+    replicator: String(raw.replicator ?? ""),
+    outcome: normalizeEnumString(raw.outcome) as VerdictOutcome,
+    quorum_votes: Number(raw.quorum_votes ?? 0),
+    issued_at: Number(raw.issued_at ?? 0),
+    disputed: Boolean(raw.disputed),
+  };
+}
+
+export function normalizeVoteFromRpc(
+  bountyId: number,
+  raw: Record<string, unknown>
+): VerdictVote {
+  return {
+    bounty_id: bountyId,
+    reviewer: String(raw.reviewer ?? ""),
+    verdict: normalizeEnumString(raw.verdict) as VerdictOutcome,
+    notes_hash: normalizeHash(raw.notes_hash) ?? "",
+    cast_at: Number(raw.cast_at ?? 0),
+  };
+}
+
+export function normalizeReviewerFromRpc(raw: Record<string, unknown>): Reviewer {
+  return {
+    address: String(raw.reviewer ?? raw.address ?? ""),
+    domain: String(raw.domain ?? ""),
+    affiliation_hash: normalizeHash(raw.affiliation_hash) ?? "",
+    active: Boolean(raw.active),
+    verdicts_submitted: Number(raw.verdicts_submitted ?? 0),
+    quorum_agreements: Number(raw.quorum_agreements ?? 0),
+    registered_at: Number(raw.registered_at ?? 0),
+  };
 }

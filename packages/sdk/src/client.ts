@@ -18,6 +18,10 @@ import type {
 } from "./types.js";
 import {
   decodeScVal,
+  normalizeBountyFromRpc,
+  normalizeCertFromRpc,
+  normalizeReviewerFromRpc,
+  normalizeVoteFromRpc,
   scAddress,
   scBytes32,
   scI128,
@@ -168,6 +172,68 @@ export class LabQuorumClient {
       "bounty_count"
     );
     return Number(cnt);
+  }
+
+  async getBountyFromRpc(id: number): Promise<Bounty | null> {
+    const raw = await this.readContract<Record<string, unknown> | null>(
+      this.config.contracts.bountyEscrowId,
+      "get_bounty",
+      [scU64(id)]
+    );
+    return raw ? normalizeBountyFromRpc(raw) : null;
+  }
+
+  async listBountiesFromRpc(limit = 25): Promise<Bounty[]> {
+    const rawList = await this.readContract<Record<string, unknown>[]>(
+      this.config.contracts.bountyEscrowId,
+      "get_bounties_paginated",
+      [scU64(0), scU32(Math.min(limit, 25))]
+    );
+    return Array.isArray(rawList)
+      ? rawList.map(normalizeBountyFromRpc).reverse()
+      : [];
+  }
+
+  async getVotesFromRpc(bountyId: number): Promise<import("./types.js").VerdictVote[]> {
+    const rawList = await this.readContract<Record<string, unknown>[]>(
+      this.config.contracts.bountyEscrowId,
+      "get_votes",
+      [scU64(bountyId)]
+    );
+    return Array.isArray(rawList)
+      ? rawList.map((v) => normalizeVoteFromRpc(bountyId, v))
+      : [];
+  }
+
+  async getCertificateFromRpc(certId: number): Promise<Certificate | null> {
+    const raw = await this.readContract<Record<string, unknown> | null>(
+      this.config.contracts.replicationRegistryId,
+      "get_certificate",
+      [scU64(certId)]
+    );
+    return raw ? normalizeCertFromRpc(raw) : null;
+  }
+
+  async getCertificatesByArtifactFromRpc(hashHex: string): Promise<Certificate[]> {
+    const ids = await this.readContract<(bigint | number)[]>(
+      this.config.contracts.replicationRegistryId,
+      "get_certs_by_artifact",
+      [scBytes32(hashHex)]
+    );
+    if (!Array.isArray(ids) || ids.length === 0) return [];
+    const certs = await Promise.all(
+      ids.map((id) => this.getCertificateFromRpc(Number(id)))
+    );
+    return certs.filter((c): c is Certificate => c !== null);
+  }
+
+  async getReviewerFromRpc(address: string): Promise<Reviewer | null> {
+    const raw = await this.readContract<Record<string, unknown> | null>(
+      this.config.contracts.reviewerRegistryId,
+      "get_reviewer",
+      [scAddress(address)]
+    );
+    return raw ? normalizeReviewerFromRpc(raw) : null;
   }
 
   async buildContractTx(
