@@ -46,17 +46,22 @@ Holds USDC deposits and claimant bonds, validates reviewer quorums, and triggers
 |---|---|---|---|
 | `initialize` | `admin` | `admin, token, reviewer_registry, replication_registry, treasury` | `Result<(), EscrowError>` |
 | `create_bounty` | `sponsor` | `sponsor, title, artifact_hash, rubric_uri, domain, reward_amount, reviewer_pool, required_quorum, claim_deadline` | `Result<u64, EscrowError>` |
+| `top_up_bounty` | `sponsor` | `sponsor: Address, bounty_id: u64, additional_amount: i128` | `Result<i128, EscrowError>` |
+| `top_up_bounty_with_pool` | `sponsor` | `sponsor, bounty_id, reward_delta: i128, pool_delta: i128` | `Result<i128, EscrowError>` |
 | `cancel_bounty` | `sponsor` | `sponsor: Address, bounty_id: u64` | `Result<(), EscrowError>` |
 | `claim_bounty` | `claimant` | `claimant: Address, bounty_id: u64` | `Result<(), EscrowError>` |
 | `slash_expired_claim` | `caller` | `caller: Address, bounty_id: u64` | `Result<(), EscrowError>` |
 | `submit_replication` | `claimant` | `claimant, bounty_id, report_hash, report_uri` | `Result<(), EscrowError>` |
 | `cast_verdict` | `reviewer` | `reviewer, bounty_id, verdict: VerdictOutcome, notes_hash` | `Result<(), EscrowError>` |
+| `commit_verdict` | `reviewer` | `reviewer, bounty_id, commitment: BytesN<32>` | `Result<(), EscrowError>` |
+| `reveal_verdict` | `reviewer` | `reviewer, bounty_id, verdict, notes_hash, salt: BytesN<32>` | `Result<(), EscrowError>` |
 | `expire_bounty` | `caller` | `caller: Address, bounty_id: u64` | `Result<(), EscrowError>` |
 | `batch_expire_bounties` | `caller` | `caller: Address, bounty_ids: Vec<u64>` (max 20) | `Result<u32, EscrowError>` |
 | `get_bounty` | Read-only | `bounty_id: u64` | `Option<Bounty>` |
 | `get_bounties_paginated` | Read-only | `offset: u64, limit: u32` | `Vec<Bounty>` |
 | `get_votes` | Read-only | `bounty_id: u64` | `Vec<VoteRecord>` |
+| `get_verdict_commitment` | Read-only | `bounty_id: u64, reviewer: Address` | `Option<BytesN<32>>` |
 
 ## 4. `test_faucet` (Testnet Only)
 
-SEP-41 fungible test token with `faucet_drip(to: Address) -> i128` (100 USDC per 24h cooldown per wallet).
+SEP-41 fungible test token with `faucet_drip(to: Address) -> i128` (100 USDC per 24h cooldown per wallet) and admin `batch_mint(recipients: Vec<Address>, amount_each: i128) -> u32` (up to 50 workshop addresses per call).
