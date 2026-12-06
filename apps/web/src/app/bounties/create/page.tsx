@@ -6,6 +6,7 @@ import { parseUSDCToStroops } from "@labquorum/sdk";
 import { DOMAINS, getLabQuorumClient } from "@/lib/config";
 import { sha256HexFromFile, sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
+import { IpfsUploadWidget } from "@/components/IpfsUploadWidget";
 
 export default function CreateBountyPage() {
   const router = useRouter();
@@ -187,6 +188,13 @@ export default function CreateBountyPage() {
             onChange={(e) => setArtifactHash(e.target.value)}
             placeholder="64-character SHA-256 digest of tarball, dataset, or commit"
             className="w-full rounded-md border border-[#dfdcd3] px-3 py-2 text-sm font-mono"
+          />
+          <IpfsUploadWidget
+            label="Optional: Pin Rubric / Tarball to IPFS (Pinata)"
+            onResult={({ sha256Hex, uri }) => {
+              setArtifactHash(sha256Hex);
+              if (uri && !rubricUri.trim()) setRubricUri(uri);
+            }}
           />
         </div>
 

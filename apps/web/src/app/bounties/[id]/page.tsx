@@ -15,6 +15,7 @@ import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
 import { CopyButton } from "@/components/CopyButton";
+import { IpfsUploadWidget } from "@/components/IpfsUploadWidget";
 
 export default function BountyDetailPage() {
   const params = useParams<{ id: string }>();
@@ -286,6 +287,13 @@ export default function BountyDetailPage() {
               </button>
             </div>
           </div>
+          <IpfsUploadWidget
+            label="Optional: Pin Replication Report Archive to IPFS (Pinata) & Auto-Fill SHA-256"
+            onResult={({ sha256Hex, uri }) => {
+              setReportHash(sha256Hex);
+              if (uri) setReportUri(uri);
+            }}
+          />
           <div className="flex flex-wrap gap-3">
             <button
               disabled={busy}

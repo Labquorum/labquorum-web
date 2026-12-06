@@ -17,3 +17,12 @@ Universities, research labs, and open-courseware maintainers lock USDC rewards o
 3. **Submit Report**: The replicator runs the experiment off-chain and submits the report SHA-256 digest and URI (IPFS or GitHub Gist) within the claim window.
 4. **Reviewer Quorum**: Accredited reviewers in that domain inspect the submission and cast signed verdicts (`Reproduced`, `FailedToReproduce`, or `Inconclusive`).
 5. **Atomic Settlement & Certificate**: As soon as `k` reviewers agree on `Reproduced` or `FailedToReproduce`, `BountyEscrow` pays the replicator, splits the reviewer fee across concurring voters, returns the bond, and mints a `ReplicationCertificate` on `ReplicationRegistry`.
+
+## Testnet Quickstart & Developer FAQ
+
+- **How do I get Testnet XLM and LabQuorum USDC?**
+  Open `/faucet`, connect Freighter on Stellar Testnet, fund 10,000 Testnet XLM via Friendbot, and click **Mint 100 Test USDC** (24-hour per-wallet cooldown). Cohort workshops can also batch-mint via `TestFaucetToken.batch_mint`.
+- **How are academic reviewers accredited without a central bottleneck?**
+  Protocol governance can delegate per-domain `DomainSteward` addresses (`CS_SYS`, `STEM`, `BIOMED`, `ECON`, `OER`) via `/steward`. Any active steward can directly accredit reviewers within their domain using `register_reviewer_by_steward`.
+- **Where are the machine-readable feeds and OpenAPI docs?**
+  The Go indexer exposes `/api/v1/certificates/feed.xml` (Atom 1.0), `/api/v1/certificates/feed.json` (JSON Feed 1.1), `/openapi.yaml` (OpenAPI 3.1), `/docs` (interactive Scalar explorer), and `/metrics` (Prometheus gauges and counters).
