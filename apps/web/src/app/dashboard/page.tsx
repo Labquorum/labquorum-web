@@ -23,7 +23,7 @@ export default function DashboardPage() {
       setLoading(true);
       const client = getLabQuorumClient();
       try {
-        let all = await client.listBounties().catch(() => null);
+        let all = (await client.listBounties()).bounties.catch(() => null);
         if (!all && client.config.contracts.bountyEscrowId) {
           all = await client.listBountiesFromRpc(25).catch(() => []);
         }

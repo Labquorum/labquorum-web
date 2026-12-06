@@ -18,6 +18,9 @@ const STATUS_BADGE: Record<string, string> = {
 export default function HomePage() {
   const [stats, setStats] = useState<ProtocolStats | null>(null);
   const [bounties, setBounties] = useState<Bounty[]>([]);
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const limit = 20;
   const [statusFilter, setStatusFilter] = useState("");
   const [domainFilter, setDomainFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -26,6 +29,7 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setOffset(0);
     const timer = window.setTimeout(() => setSearchQuery(searchInput.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
@@ -37,15 +41,16 @@ export default function HomePage() {
       setError(null);
       const client = getLabQuorumClient();
       try {
-        const [st, list] = await Promise.all([
+        const [st, listRes] = await Promise.all([
           client.getStats(),
           searchQuery
-            ? client.searchBounties(searchQuery, { status: statusFilter, domain: domainFilter })
-            : client.listBounties({ status: statusFilter, domain: domainFilter }),
+            ? client.searchBounties(searchQuery, { status: statusFilter, domain: domainFilter, offset, limit })
+            : client.listBounties({ status: statusFilter, domain: domainFilter, offset, limit }),
         ]);
         if (!active) return;
         setStats(st);
-        setBounties(list);
+        setBounties(listRes.bounties);
+        setTotal(listRes.total);
       } catch {
         try {
           const allRpc = await client.listBountiesFromRpc(25);
@@ -61,6 +66,7 @@ export default function HomePage() {
                 b.domain.toLowerCase().includes(q))
           );
           setBounties(filtered);
+          setTotal(filtered.length);
           setStats({
             total_bounties: allRpc.length,
             open_bounties: allRpc.filter((b) => b.status === "Open").length,
@@ -87,7 +93,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [statusFilter, domainFilter, searchQuery]);
+  }, [statusFilter, domainFilter, searchQuery, offset]);
 
   return (
     <div className="space-y-8">
@@ -263,7 +269,8 @@ export default function HomePage() {
             </Link>
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
             {bounties.map((b) => (
               <Link
                 key={b.id}
@@ -319,6 +326,28 @@ export default function HomePage() {
               </Link>
             ))}
           </div>
+            {total > limit && (
+              <div className="mt-8 flex items-center justify-between border-t border-[#dfdcd3] pt-6">
+                <button
+                  onClick={() => setOffset(Math.max(0, offset - limit))}
+                  disabled={offset === 0}
+                  className="px-4 py-2 text-sm font-medium text-[#14181f] bg-white border border-[#dfdcd3] rounded-md disabled:opacity-50 hover:bg-stone-50 transition"
+                >
+                  Previous
+                </button>
+                <span className="text-sm text-[#525b6c]">
+                  Showing {offset + 1} to {Math.min(offset + limit, total)} of {total}
+                </span>
+                <button
+                  onClick={() => setOffset(offset + limit)}
+                  disabled={offset + limit >= total}
+                  className="px-4 py-2 text-sm font-medium text-[#14181f] bg-white border border-[#dfdcd3] rounded-md disabled:opacity-50 hover:bg-stone-50 transition"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>

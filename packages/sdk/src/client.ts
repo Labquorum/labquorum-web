@@ -68,48 +68,34 @@ export class LabQuorumClient {
     return this.fetchJSON<ProtocolStats>("/api/v1/stats");
   }
 
-  private buildBountyQuery(params?: {
-    status?: string;
-    domain?: string;
-    sponsor?: string;
-    claimant?: string;
-    q?: string;
-  }): string {
+  private buildBountyQuery(params?: { status?: string; domain?: string; sponsor?: string; claimant?: string; q?: string; offset?: number; limit?: number; })): string {
     const qs = new URLSearchParams();
     if (params?.q) qs.set("q", params.q);
     if (params?.status) qs.set("status", params.status);
     if (params?.domain) qs.set("domain", params.domain);
     if (params?.sponsor) qs.set("sponsor", params.sponsor);
     if (params?.claimant) qs.set("claimant", params.claimant);
+    if (params?.offset !== undefined) qs.set("offset", params.offset.toString());
+    if (params?.limit !== undefined) qs.set("limit", params.limit.toString());
     const s = qs.toString();
     return s ? `?${s}` : "";
   }
 
-  async listBounties(params?: {
-    status?: string;
-    domain?: string;
-    sponsor?: string;
-    claimant?: string;
-  }): Promise<Bounty[]> {
-    const data = await this.fetchJSON<{ bounties: Bounty[] }>(
+  async listBounties(params?: { status?: string; domain?: string; sponsor?: string; claimant?: string; offset?: number; limit?: number; }): Promise<{ bounties: Bounty[]; total: number; limit: number; offset: number }> {
+    const data = await this.fetchJSON<{ bounties: Bounty[]; total: number; limit: number; offset: number }>(
       `/api/v1/bounties${this.buildBountyQuery(params)}`
     );
-    return data.bounties;
+    return data;
   }
 
   async searchBounties(
     query: string,
-    params?: {
-      status?: string;
-      domain?: string;
-      sponsor?: string;
-      claimant?: string;
-    }
-  ): Promise<Bounty[]> {
-    const data = await this.fetchJSON<{ bounties: Bounty[] }>(
+    params?: { status?: string; domain?: string; sponsor?: string; claimant?: string; offset?: number; limit?: number; }
+  ): Promise<{ bounties: Bounty[]; total: number; limit: number; offset: number }> {
+    const data = await this.fetchJSON<{ bounties: Bounty[]; total: number; limit: number; offset: number }>(
       `/api/v1/bounties/search${this.buildBountyQuery({ ...params, q: query })}`
     );
-    return data.bounties;
+    return data;
   }
 
   async listDomainStewards(): Promise<DomainSteward[]> {
