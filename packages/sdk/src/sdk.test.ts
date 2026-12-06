@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { LabQuorumClient } from "./client.js";
 import {
   formatCertificatesBibtex,
   formatCertificatesCsv,
@@ -139,4 +140,95 @@ test("scOptionAddress and scBool encode Soroban optionals and booleans", () => {
     "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
   );
   assert.equal(decodeScVal(scBool(true)), true);
+});
+
+test("LabQuorumClient queries search, stewards, and builds top-up transactions via mocked transport", async () => {
+  const client = new LabQuorumClient({
+    rpcUrl: "https://soroban-testnet.example.invalid",
+    networkPassphrase: "Test SDF Network ; September 2015",
+    indexerUrl: "https://indexer.example.invalid",
+    contracts: {
+      reviewerRegistryId: "CB5K73PKOA7ODCNP53PS64ME5R4VFKILT577IKTNNKSQRP344AFHWOCF",
+      replicationRegistryId: "CDAP3W3VQTTBBPE5VIS3POKPBPHALF26KYJUPCCBPRNXBLQHT5GHHFDV",
+      bountyEscrowId: "CDOM3BBCQ3PAODJLF77S4D2VUCYPWKS5LJ47ERNH7CB65KX7RHZZNNLT",
+      testFaucetId: "CALUO3SDSOKJVAJXOIU2F4RUB74GXRU427RKNIOCZHADWE3EDJPGHEGX",
+    },
+  });
+
+  const seenUrls: string[] = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    seenUrls.push(url);
+    if (url.includes("/api/v1/bounties/search")) {
+      return new Response(
+        JSON.stringify({
+          bounties: [],
+          total: 15,
+          limit: 12,
+          offset: 0,
+          next_offset: 12,
+          query: "raft",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/stewards")) {
+      return new Response(
+        JSON.stringify({
+          stewards: [{ domain: "CS_SYS", steward: "GSTEWARD1", updated_at: 1700000000 }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    throw new Error(`Unexpected URL ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const page = await client.searchBountiesPage("raft", { domain: "CS_SYS", limit: 12, offset: 0 });
+    assert.equal(page.total, 15);
+    assert.equal(page.next_offset, 12);
+    assert.match(seenUrls[0], /\/api\/v1\/bounties\/search\?q=raft&domain=CS_SYS&limit=12&offset=0/);
+
+    const stewards = await client.listDomainStewards();
+    assert.equal(stewards.length, 1);
+    assert.equal(stewards[0].domain, "CS_SYS");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  // Verify buildTopUpBountyTx and buildTopUpBountyWithPoolTx without network roundtrips
+  const rpcMutable = client.rpcServer as unknown as {
+    getAccount: (addr: string) => Promise<unknown>;
+    prepareTransaction: <T>(tx: T) => Promise<T>;
+  };
+  const origGetAccount = rpcMutable.getAccount;
+  const origPrepare = rpcMutable.prepareTransaction;
+  rpcMutable.getAccount = async (addr: string) => ({
+    accountId: () => addr,
+    sequenceNumber: () => "1",
+    incrementSequenceNumber: () => {},
+  });
+  rpcMutable.prepareTransaction = async <T>(tx: T) => tx;
+
+  try {
+    const signer = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+    const tx1 = await client.buildTopUpBountyTx({
+      sponsor: signer,
+      bountyId: 2,
+      additionalStroops: 250_000_000n,
+    });
+    assert.equal(tx1.operations.length, 1);
+
+    const tx2 = await client.buildTopUpBountyWithPoolTx({
+      sponsor: signer,
+      bountyId: 2,
+      rewardDeltaStroops: 100_000_000n,
+      poolDeltaStroops: 20_000_000n,
+    });
+    assert.equal(tx2.operations.length, 1);
+  } finally {
+    rpcMutable.getAccount = origGetAccount;
+    rpcMutable.prepareTransaction = origPrepare;
+  }
 });

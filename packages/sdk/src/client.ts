@@ -13,6 +13,7 @@ import type {
   Certificate,
   DomainSteward,
   LabQuorumConfig,
+  PaginatedBounties,
   ProtocolStats,
   Reviewer,
   VerdictOutcome,
@@ -74,6 +75,8 @@ export class LabQuorumClient {
     sponsor?: string;
     claimant?: string;
     q?: string;
+    limit?: number;
+    offset?: number;
   }): string {
     const qs = new URLSearchParams();
     if (params?.q) qs.set("q", params.q);
@@ -81,8 +84,23 @@ export class LabQuorumClient {
     if (params?.domain) qs.set("domain", params.domain);
     if (params?.sponsor) qs.set("sponsor", params.sponsor);
     if (params?.claimant) qs.set("claimant", params.claimant);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.offset !== undefined) qs.set("offset", String(params.offset));
     const s = qs.toString();
     return s ? `?${s}` : "";
+  }
+
+  async listBountiesPage(params?: {
+    status?: string;
+    domain?: string;
+    sponsor?: string;
+    claimant?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedBounties> {
+    return this.fetchJSON<PaginatedBounties>(
+      `/api/v1/bounties${this.buildBountyQuery(params)}`
+    );
   }
 
   async listBounties(params?: {
@@ -91,10 +109,24 @@ export class LabQuorumClient {
     sponsor?: string;
     claimant?: string;
   }): Promise<Bounty[]> {
-    const data = await this.fetchJSON<{ bounties: Bounty[] }>(
-      `/api/v1/bounties${this.buildBountyQuery(params)}`
-    );
+    const data = await this.listBountiesPage(params);
     return data.bounties;
+  }
+
+  async searchBountiesPage(
+    query: string,
+    params?: {
+      status?: string;
+      domain?: string;
+      sponsor?: string;
+      claimant?: string;
+      limit?: number;
+      offset?: number;
+    }
+  ): Promise<PaginatedBounties> {
+    return this.fetchJSON<PaginatedBounties>(
+      `/api/v1/bounties/search${this.buildBountyQuery({ ...params, q: query })}`
+    );
   }
 
   async searchBounties(
@@ -106,9 +138,7 @@ export class LabQuorumClient {
       claimant?: string;
     }
   ): Promise<Bounty[]> {
-    const data = await this.fetchJSON<{ bounties: Bounty[] }>(
-      `/api/v1/bounties/search${this.buildBountyQuery({ ...params, q: query })}`
-    );
+    const data = await this.searchBountiesPage(query, params);
     return data.bounties;
   }
 
@@ -395,6 +425,25 @@ export class LabQuorumClient {
       this.config.contracts.bountyEscrowId,
       "top_up_bounty",
       [scAddress(input.sponsor), scU64(input.bountyId), scI128(input.additionalStroops)]
+    );
+  }
+
+  async buildTopUpBountyWithPoolTx(input: {
+    sponsor: string;
+    bountyId: number;
+    rewardDeltaStroops: bigint;
+    poolDeltaStroops: bigint;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.sponsor,
+      this.config.contracts.bountyEscrowId,
+      "top_up_bounty_with_pool",
+      [
+        scAddress(input.sponsor),
+        scU64(input.bountyId),
+        scI128(input.rewardDeltaStroops),
+        scI128(input.poolDeltaStroops),
+      ]
     );
   }
 

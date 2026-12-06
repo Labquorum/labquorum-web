@@ -94,6 +94,15 @@ export interface BountyDetail {
   metadata?: BountyMetadata;
 }
 
+export interface PaginatedBounties {
+  bounties: Bounty[];
+  total: number;
+  limit: number;
+  offset: number;
+  next_offset?: number;
+  query?: string;
+}
+
 export interface ProtocolStats {
   total_bounties: number;
   open_bounties: number;

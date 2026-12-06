@@ -15,6 +15,8 @@ const STATUS_BADGE: Record<string, string> = {
   Cancelled: "bg-rose-50 text-rose-800 border-rose-200",
 };
 
+const PAGE_SIZE = 12;
+
 export default function HomePage() {
   const [stats, setStats] = useState<ProtocolStats | null>(null);
   const [bounties, setBounties] = useState<Bounty[]>([]);
@@ -22,11 +24,17 @@ export default function HomePage() {
   const [domainFilter, setDomainFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [totalBounties, setTotalBounties] = useState(0);
+  const [hasNextPage, setHasNextPage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSearchQuery(searchInput.trim()), 250);
+    const timer = window.setTimeout(() => {
+      setOffset(0);
+      setSearchQuery(searchInput.trim());
+    }, 250);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
@@ -37,15 +45,27 @@ export default function HomePage() {
       setError(null);
       const client = getLabQuorumClient();
       try {
-        const [st, list] = await Promise.all([
+        const [st, page] = await Promise.all([
           client.getStats(),
           searchQuery
-            ? client.searchBounties(searchQuery, { status: statusFilter, domain: domainFilter })
-            : client.listBounties({ status: statusFilter, domain: domainFilter }),
+            ? client.searchBountiesPage(searchQuery, {
+                status: statusFilter,
+                domain: domainFilter,
+                limit: PAGE_SIZE,
+                offset,
+              })
+            : client.listBountiesPage({
+                status: statusFilter,
+                domain: domainFilter,
+                limit: PAGE_SIZE,
+                offset,
+              }),
         ]);
         if (!active) return;
         setStats(st);
-        setBounties(list);
+        setBounties(page.bounties);
+        setTotalBounties(page.total);
+        setHasNextPage(page.next_offset !== undefined);
       } catch {
         try {
           const allRpc = await client.listBountiesFromRpc(25);
@@ -60,7 +80,9 @@ export default function HomePage() {
                 b.artifact_hash.toLowerCase().includes(q) ||
                 b.domain.toLowerCase().includes(q))
           );
-          setBounties(filtered);
+          setTotalBounties(filtered.length);
+          setHasNextPage(offset + PAGE_SIZE < filtered.length);
+          setBounties(filtered.slice(offset, offset + PAGE_SIZE));
           setStats({
             total_bounties: allRpc.length,
             open_bounties: allRpc.filter((b) => b.status === "Open").length,
@@ -87,7 +109,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [statusFilter, domainFilter, searchQuery]);
+  }, [statusFilter, domainFilter, searchQuery, offset]);
 
   return (
     <div className="space-y-8">
@@ -212,7 +234,10 @@ export default function HomePage() {
             />
             <select
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setOffset(0);
+                setStatusFilter(e.target.value);
+              }}
               className="rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 text-sm"
             >
               <option value="">All Statuses</option>
@@ -224,7 +249,10 @@ export default function HomePage() {
             </select>
             <select
               value={domainFilter}
-              onChange={(e) => setDomainFilter(e.target.value)}
+              onChange={(e) => {
+                setOffset(0);
+                setDomainFilter(e.target.value);
+              }}
               className="rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 text-sm"
             >
               <option value="">All Domains</option>
@@ -318,6 +346,32 @@ export default function HomePage() {
                 </div>
               </Link>
             ))}
+          </div>
+        )}
+
+        {(offset > 0 || hasNextPage) && (
+          <div className="flex items-center justify-between pt-2 text-xs text-[#525b6c]">
+            <span>
+              Showing {offset + 1}–{offset + bounties.length} of {totalBounties} bounties
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={offset === 0}
+                onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
+                className="rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 font-medium text-[#14181f] hover:bg-stone-50 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={!hasNextPage}
+                onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
+                className="rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 font-medium text-[#14181f] hover:bg-stone-50 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </section>
