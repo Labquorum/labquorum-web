@@ -1,0 +1,111 @@
+"use client";
+
+import { useState } from "react";
+import type { Certificate } from "@labquorum/sdk";
+import { ShieldCheck } from "lucide-react";
+import { getLabQuorumClient, shortAddr } from "@/lib/config";
+import { sha256HexFromFile, sha256HexFromText } from "@/lib/hash";
+
+export default function VerifyArtifactPage() {
+  const [hashInput, setHashInput] = useState("");
+  const [certs, setCerts] = useState<Certificate[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function lookupHash(hex: string) {
+    setError(null);
+    setSearching(true);
+    try {
+      const clean = hex.trim().replace(/^0x/i, "").toLowerCase();
+      setHashInput(clean);
+      const list = await getLabQuorumClient().getCertificatesByArtifact(clean);
+      setCerts(list);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Lookup failed");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold flex items-center gap-2">
+          <ShieldCheck className="h-6 w-6 text-[#1e40af]" /> Verify Artifact Reproducibility
+        </h1>
+        <p className="text-sm text-[#525b6c] mt-1">
+          Check if any accredited reviewer quorum on Stellar has certified a dataset, lab tarball, or commit hash.
+        </p>
+      </div>
+
+      <div className="rounded-xl border border-[#dfdcd3] bg-white p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            value={hashInput}
+            onChange={(e) => setHashInput(e.target.value)}
+            placeholder="Paste 64-char SHA-256 digest..."
+            className="flex-1 rounded-md border border-[#dfdcd3] px-3 py-2 text-sm font-mono"
+          />
+          <button
+            disabled={searching || !hashInput.trim()}
+            onClick={() => lookupHash(hashInput)}
+            className="rounded-md bg-[#1e40af] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {searching ? "Checking..." : "Verify Hash"}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[#525b6c]">
+          <label className="cursor-pointer text-[#1e40af] hover:underline">
+            Compute SHA-256 from local file
+            <input
+              type="file"
+              className="hidden"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                if (f) await lookupHash(await sha256HexFromFile(f));
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={async () => {
+              const txt = window.prompt("Paste text/manifest to hash and verify:");
+              if (txt) await lookupHash(await sha256HexFromText(txt));
+            }}
+            className="text-[#1e40af] hover:underline"
+          >
+            Hash pasted text
+          </button>
+        </div>
+
+        {error && <div className="text-sm text-rose-700">{error}</div>}
+      </div>
+
+      {certs !== null && (
+        <div className="space-y-3">
+          <h2 className="text-sm font-semibold text-[#525b6c]">
+            {certs.length} certificate(s) found for <code className="font-mono">{hashInput}</code>
+          </h2>
+          {certs.map((c) => (
+            <div key={c.cert_id} className="rounded-xl border border-[#dfdcd3] bg-white p-5 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">
+                  Certificate #{c.cert_id} · {c.outcome}
+                </span>
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-stone-100">
+                  {c.domain} · {c.quorum_votes} votes
+                </span>
+              </div>
+              <div className="text-xs font-mono text-[#525b6c] space-y-1">
+                <div>Replicator: {shortAddr(c.replicator)}</div>
+                <div>Report URI: {c.report_uri}</div>
+                <div>Report Hash: {c.report_hash}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

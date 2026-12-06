@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f8f7f3;
+  --ink: #14181f;
+  --muted: #525b6c;
+  --border: #dfdcd3;
+  --accent: #1e40af;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+code, pre, .font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
