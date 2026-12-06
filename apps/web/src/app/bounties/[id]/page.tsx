@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { formatUSDC, type BountyDetail, type VerdictOutcome } from "@labquorum/sdk";
+import { formatUSDC, parseUSDCToStroops, type BountyDetail, type VerdictOutcome } from "@labquorum/sdk";
 import { CheckCircle2, FileCheck2, Scale, ShieldAlert } from "lucide-react";
 import { getLabQuorumClient, shortAddr } from "@/lib/config";
 import { sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
+import { CopyButton } from "@/components/CopyButton";
 
 export default function BountyDetailPage() {
   const params = useParams<{ id: string }>();
@@ -23,6 +24,7 @@ export default function BountyDetailPage() {
   const [reportHash, setReportHash] = useState("");
   const [verdict, setVerdict] = useState<VerdictOutcome>("Reproduced");
   const [notesText, setNotesText] = useState("");
+  const [topUpUsdc, setTopUpUsdc] = useState("25");
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -131,10 +133,21 @@ export default function BountyDetailPage() {
           </div>
         </div>
 
-        <div className="space-y-1 text-xs font-mono text-[#525b6c] pt-2">
-          <div>Sponsor: {bounty.sponsor}</div>
-          {bounty.claimant && <div>Claimant: {bounty.claimant}</div>}
-          <div>Artifact SHA-256: {bounty.artifact_hash}</div>
+        <div className="space-y-1.5 text-xs font-mono text-[#525b6c] pt-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="break-all">Sponsor: {bounty.sponsor}</span>
+            <CopyButton value={bounty.sponsor} label="Copy" />
+          </div>
+          {bounty.claimant && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="break-all">Claimant: {bounty.claimant}</span>
+              <CopyButton value={bounty.claimant} label="Copy" />
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="break-all">Artifact SHA-256: {bounty.artifact_hash}</span>
+            <CopyButton value={bounty.artifact_hash} label="Copy SHA-256" />
+          </div>
           {bounty.rubric_uri && <div>Rubric URI: {bounty.rubric_uri}</div>}
           {bounty.report_uri && <div>Report URI: {bounty.report_uri}</div>}
         </div>
@@ -171,15 +184,40 @@ export default function BountyDetailPage() {
               Claim &amp; Stake Bond
             </button>
             {address === bounty.sponsor && (
-              <button
-                disabled={busy}
-                onClick={() =>
-                  execTx((addr) => getLabQuorumClient().buildCancelBountyTx(addr, bounty.id))
-                }
-                className="rounded-md border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50"
-              >
-                Cancel Bounty
-              </button>
+              <>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    value={topUpUsdc}
+                    onChange={(e) => setTopUpUsdc(e.target.value)}
+                    placeholder="USDC"
+                    className="w-20 rounded-md border border-[#dfdcd3] px-2.5 py-2 text-xs font-mono"
+                  />
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      execTx((addr) =>
+                        getLabQuorumClient().buildTopUpBountyTx({
+                          sponsor: addr,
+                          bountyId: bounty.id,
+                          additionalStroops: parseUSDCToStroops(topUpUsdc),
+                        })
+                      )
+                    }
+                    className="rounded-md border border-[#1e40af] px-3 py-2 text-sm font-medium text-[#1e40af] hover:bg-blue-50 disabled:opacity-50"
+                  >
+                    Top Up Reward
+                  </button>
+                </div>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    execTx((addr) => getLabQuorumClient().buildCancelBountyTx(addr, bounty.id))
+                  }
+                  className="rounded-md border border-rose-300 px-4 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50"
+                >
+                  Cancel Bounty
+                </button>
+              </>
             )}
             <button
               disabled={busy}

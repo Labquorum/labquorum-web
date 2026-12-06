@@ -11,6 +11,7 @@ import type {
   BountyDetail,
   BountyMetadata,
   Certificate,
+  DomainSteward,
   LabQuorumConfig,
   ProtocolStats,
   Reviewer,
@@ -65,22 +66,55 @@ export class LabQuorumClient {
     return this.fetchJSON<ProtocolStats>("/api/v1/stats");
   }
 
+  private buildBountyQuery(params?: {
+    status?: string;
+    domain?: string;
+    sponsor?: string;
+    claimant?: string;
+    q?: string;
+  }): string {
+    const qs = new URLSearchParams();
+    if (params?.q) qs.set("q", params.q);
+    if (params?.status) qs.set("status", params.status);
+    if (params?.domain) qs.set("domain", params.domain);
+    if (params?.sponsor) qs.set("sponsor", params.sponsor);
+    if (params?.claimant) qs.set("claimant", params.claimant);
+    const s = qs.toString();
+    return s ? `?${s}` : "";
+  }
+
   async listBounties(params?: {
     status?: string;
     domain?: string;
     sponsor?: string;
     claimant?: string;
   }): Promise<Bounty[]> {
-    const qs = new URLSearchParams();
-    if (params?.status) qs.set("status", params.status);
-    if (params?.domain) qs.set("domain", params.domain);
-    if (params?.sponsor) qs.set("sponsor", params.sponsor);
-    if (params?.claimant) qs.set("claimant", params.claimant);
-    const suffix = qs.toString() ? `?${qs.toString()}` : "";
     const data = await this.fetchJSON<{ bounties: Bounty[] }>(
-      `/api/v1/bounties${suffix}`
+      `/api/v1/bounties${this.buildBountyQuery(params)}`
     );
     return data.bounties;
+  }
+
+  async searchBounties(
+    query: string,
+    params?: {
+      status?: string;
+      domain?: string;
+      sponsor?: string;
+      claimant?: string;
+    }
+  ): Promise<Bounty[]> {
+    const data = await this.fetchJSON<{ bounties: Bounty[] }>(
+      `/api/v1/bounties/search${this.buildBountyQuery({ ...params, q: query })}`
+    );
+    return data.bounties;
+  }
+
+  async listDomainStewards(): Promise<DomainSteward[]> {
+    const data = await this.fetchJSON<{ stewards: DomainSteward[] }>(
+      "/api/v1/stewards"
+    );
+    return data.stewards;
   }
 
   async getBountyDetail(id: number): Promise<BountyDetail> {
@@ -346,6 +380,19 @@ export class LabQuorumClient {
       this.config.contracts.bountyEscrowId,
       "cancel_bounty",
       [scAddress(sponsor), scU64(bountyId)]
+    );
+  }
+
+  async buildTopUpBountyTx(input: {
+    sponsor: string;
+    bountyId: number;
+    additionalStroops: bigint;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.sponsor,
+      this.config.contracts.bountyEscrowId,
+      "top_up_bounty",
+      [scAddress(input.sponsor), scU64(input.bountyId), scI128(input.additionalStroops)]
     );
   }
 

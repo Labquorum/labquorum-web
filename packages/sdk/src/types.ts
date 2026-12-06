@@ -23,6 +23,12 @@ export interface Reviewer {
   registered_at: number;
 }
 
+export interface DomainSteward {
+  domain: string;
+  steward: string;
+  updated_at: number;
+}
+
 export interface Bounty {
   id: number;
   sponsor: string;

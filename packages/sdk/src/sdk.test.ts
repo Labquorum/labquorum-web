@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  formatCertificatesBibtex,
+  formatCertificatesCsv,
+} from "./citations.js";
+import {
   decodeScVal,
   formatUSDC,
   hexToBytes32,
@@ -91,4 +95,37 @@ test("normalizeBountyFromRpc and normalizeCertFromRpc decode Soroban structs", (
   });
   assert.equal(reviewer.address, "GREV1");
   assert.equal(reviewer.quorum_agreements, 2);
+});
+
+test("formatCertificatesCsv and formatCertificatesBibtex format citation exports", () => {
+  const sample = {
+    cert_id: 1,
+    bounty_id: 4,
+    artifact_hash: "aa".repeat(32),
+    target_uri: "https://example.org/spec,v1",
+    report_hash: "bb".repeat(32),
+    report_uri: "ipfs://bafybeireport",
+    domain: "CS_SYS",
+    replicator: "GREP1",
+    outcome: "Reproduced" as const,
+    quorum_votes: 2,
+    issued_at: 1_796_558_503,
+    disputed: false,
+  };
+
+  const csv = formatCertificatesCsv([sample]);
+  assert.match(csv, /^cert_id,bounty_id,domain,outcome/);
+  assert.match(csv, /"https:\/\/example\.org\/spec,v1"/);
+
+  const bib = formatCertificatesBibtex([sample], {
+    artifact_hash: sample.artifact_hash,
+    doi: "10.1145/999999",
+    repo_url: "https://github.com/Labquorum/labquorum-web",
+    summary: "Raft spec",
+    reproduction_steps: "Run TLC",
+    created_at: "2026-12-06T00:00:00Z",
+  });
+  assert.match(bib, /@misc\{labquorum_cert_1,/);
+  assert.match(bib, /doi = \{10\.1145\/999999\}/);
+  assert.match(bib, /Artifact SHA-256: aaaa/);
 });

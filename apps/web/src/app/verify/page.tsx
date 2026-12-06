@@ -1,10 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import type { Certificate } from "@labquorum/sdk";
-import { ShieldCheck } from "lucide-react";
+import {
+  formatCertificatesBibtex,
+  formatCertificatesCsv,
+  type Certificate,
+} from "@labquorum/sdk";
+import { Download, ShieldCheck } from "lucide-react";
 import { getLabQuorumClient, shortAddr } from "@/lib/config";
+import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromFile, sha256HexFromText } from "@/lib/hash";
+import { CopyButton } from "@/components/CopyButton";
 
 export default function VerifyArtifactPage() {
   const [hashInput, setHashInput] = useState("");
@@ -97,9 +103,43 @@ export default function VerifyArtifactPage() {
 
       {certs !== null && (
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-[#525b6c]">
-            {certs.length} certificate(s) found for <code className="font-mono">{hashInput}</code>
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-[#525b6c] flex flex-wrap items-center gap-2">
+              <span>{certs.length} certificate(s) found for</span>
+              <code className="font-mono break-all">{hashInput}</code>
+              {hashInput && <CopyButton value={hashInput} label="Copy Hash" />}
+            </h2>
+            {certs.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadTextFile(
+                      `labquorum-${hashInput.slice(0, 12)}.bib`,
+                      "application/x-bibtex;charset=utf-8",
+                      formatCertificatesBibtex(certs)
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 text-xs font-medium text-[#14181f] hover:bg-stone-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export BibTeX
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadTextFile(
+                      `labquorum-${hashInput.slice(0, 12)}.csv`,
+                      "text/csv;charset=utf-8",
+                      formatCertificatesCsv(certs)
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 text-xs font-medium text-[#14181f] hover:bg-stone-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> Export CSV
+                </button>
+              </div>
+            )}
+          </div>
           {certs.map((c) => (
             <div key={c.cert_id} className="rounded-xl border border-[#dfdcd3] bg-white p-5 space-y-2">
               <div className="flex items-center justify-between">
@@ -110,17 +150,31 @@ export default function VerifyArtifactPage() {
                   {c.domain} · {c.quorum_votes} votes
                 </span>
               </div>
-              <div className="text-xs font-mono text-[#525b6c] space-y-1">
-                <div>Replicator: {shortAddr(c.replicator)}</div>
+              <div className="text-xs font-mono text-[#525b6c] space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>Replicator: {shortAddr(c.replicator)}</span>
+                  <CopyButton value={c.replicator} label="Copy Address" />
+                </div>
                 <div>Report URI: {c.report_uri}</div>
-                <div>Report Hash: {c.report_hash}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="break-all">Report Hash: {c.report_hash}</span>
+                  <CopyButton value={c.report_hash} label="Copy SHA-256" />
+                </div>
               </div>
             </div>
           ))}
 
           {hashInput.length === 64 && (
             <div className="rounded-xl border border-[#dfdcd3] bg-stone-50 p-4 space-y-2 text-xs">
-              <div className="font-semibold text-[#14181f]">Embed Verification Badge in Academic README</div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[#14181f]">
+                  Embed Verification Badge in Academic README
+                </span>
+                <CopyButton
+                  value={`![LabQuorum Status](${typeof window !== "undefined" ? window.location.origin : ""}/api/badge/${hashInput})`}
+                  label="Copy Markdown"
+                />
+              </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/badge/${hashInput}`} alt="LabQuorum verification badge" className="h-5" />
               <code className="block rounded bg-white border border-[#dfdcd3] p-2 font-mono overflow-x-auto">

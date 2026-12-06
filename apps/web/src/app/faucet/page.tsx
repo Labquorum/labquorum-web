@@ -5,6 +5,7 @@ import { formatUSDC, type Reviewer } from "@labquorum/sdk";
 import { Coins, UserCheck } from "lucide-react";
 import { APP_CONFIG, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { useWallet } from "@/components/WalletContext";
+import { CopyButton } from "@/components/CopyButton";
 
 export default function TestnetSetupPage() {
   const { address, connect, signTx } = useWallet();
@@ -85,7 +86,10 @@ export default function TestnetSetupPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="text-xs text-[#525b6c]">Connected Wallet</div>
-            <div className="font-mono text-sm font-medium">{address ?? "Not connected"}</div>
+            <div className="font-mono text-sm font-medium flex flex-wrap items-center gap-2">
+              <span>{address ?? "Not connected"}</span>
+              {address && <CopyButton value={address} label="Copy" />}
+            </div>
           </div>
           <div>
             <div className="text-xs text-[#525b6c]">Test USDC Balance</div>
@@ -126,7 +130,10 @@ export default function TestnetSetupPage() {
           <div className="divide-y divide-[#dfdcd3]">
             {reviewers.map((r) => (
               <div key={r.address} className="py-2.5 flex items-center justify-between text-xs">
-                <span className="font-mono">{shortAddr(r.address)}</span>
+                <span className="font-mono inline-flex items-center gap-2">
+                  <span>{shortAddr(r.address)}</span>
+                  <CopyButton value={r.address} label="Copy" />
+                </span>
                 <span className="px-2 py-0.5 rounded bg-stone-100 font-mono">{r.domain}</span>
                 <span className="text-[#525b6c]">
                   {r.quorum_agreements}/{r.verdicts_submitted} quorum agreements

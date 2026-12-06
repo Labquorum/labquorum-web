@@ -20,8 +20,15 @@ export default function HomePage() {
   const [bounties, setBounties] = useState<Bounty[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [domainFilter, setDomainFilter] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchQuery(searchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
 
   useEffect(() => {
     let active = true;
@@ -32,7 +39,9 @@ export default function HomePage() {
       try {
         const [st, list] = await Promise.all([
           client.getStats(),
-          client.listBounties({ status: statusFilter, domain: domainFilter }),
+          searchQuery
+            ? client.searchBounties(searchQuery, { status: statusFilter, domain: domainFilter })
+            : client.listBounties({ status: statusFilter, domain: domainFilter }),
         ]);
         if (!active) return;
         setStats(st);
@@ -41,10 +50,15 @@ export default function HomePage() {
         try {
           const allRpc = await client.listBountiesFromRpc(25);
           if (!active) return;
+          const q = searchQuery.toLowerCase();
           const filtered = allRpc.filter(
             (b) =>
               (!statusFilter || b.status === statusFilter) &&
-              (!domainFilter || b.domain === domainFilter)
+              (!domainFilter || b.domain === domainFilter) &&
+              (!q ||
+                b.title.toLowerCase().includes(q) ||
+                b.artifact_hash.toLowerCase().includes(q) ||
+                b.domain.toLowerCase().includes(q))
           );
           setBounties(filtered);
           setStats({
@@ -73,7 +87,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [statusFilter, domainFilter]);
+  }, [statusFilter, domainFilter, searchQuery]);
 
   return (
     <div className="space-y-8">
@@ -189,6 +203,13 @@ export default function HomePage() {
             Replication Bounties
           </h2>
           <div className="flex flex-wrap gap-2">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search title, DOI, or SHA-256..."
+              className="rounded-md border border-[#dfdcd3] bg-white px-3 py-1.5 text-sm min-w-[220px]"
+            />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
