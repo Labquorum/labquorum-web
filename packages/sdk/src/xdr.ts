@@ -24,6 +24,14 @@ export function scAddress(addr: string): xdr.ScVal {
   return new Address(addr).toScVal();
 }
 
+export function scOptionAddress(addr?: string | null): xdr.ScVal {
+  return addr && addr.trim() ? scAddress(addr.trim()) : xdr.ScVal.scvVoid();
+}
+
+export function scBool(val: boolean): xdr.ScVal {
+  return nativeToScVal(val, { type: "bool" });
+}
+
 export function scBytes32(hexStr: string): xdr.ScVal {
   return nativeToScVal(hexToBytes32(hexStr), { type: "bytes" });
 }

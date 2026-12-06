@@ -24,8 +24,10 @@ import {
   normalizeReviewerFromRpc,
   normalizeVoteFromRpc,
   scAddress,
+  scBool,
   scBytes32,
   scI128,
+  scOptionAddress,
   scString,
   scSymbol,
   scU32,
@@ -411,6 +413,60 @@ export class LabQuorumClient {
       this.config.contracts.bountyEscrowId,
       "expire_bounty",
       [scAddress(caller), scU64(bountyId)]
+    );
+  }
+
+  async getDomainStewardFromRpc(domain: string): Promise<string | null> {
+    const res = await this.readContract<string | null | undefined>(
+      this.config.contracts.reviewerRegistryId,
+      "get_domain_steward",
+      [scSymbol(domain)]
+    );
+    return res ? String(res) : null;
+  }
+
+  async buildRegisterReviewerByStewardTx(input: {
+    steward: string;
+    reviewer: string;
+    domain: string;
+    affiliationHashHex: string;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.steward,
+      this.config.contracts.reviewerRegistryId,
+      "register_reviewer_by_steward",
+      [
+        scAddress(input.steward),
+        scAddress(input.reviewer),
+        scSymbol(input.domain),
+        scBytes32(input.affiliationHashHex),
+      ]
+    );
+  }
+
+  async buildSetDomainStewardTx(input: {
+    admin: string;
+    domain: string;
+    steward: string | null;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.admin,
+      this.config.contracts.reviewerRegistryId,
+      "set_domain_steward",
+      [scSymbol(input.domain), scOptionAddress(input.steward)]
+    );
+  }
+
+  async buildSetReviewerStatusTx(input: {
+    admin: string;
+    reviewer: string;
+    active: boolean;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.admin,
+      this.config.contracts.reviewerRegistryId,
+      "set_reviewer_status",
+      [scAddress(input.reviewer), scBool(input.active)]
     );
   }
 

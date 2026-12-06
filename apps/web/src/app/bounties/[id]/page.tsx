@@ -2,9 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { formatUSDC, parseUSDCToStroops, type BountyDetail, type VerdictOutcome } from "@labquorum/sdk";
-import { CheckCircle2, FileCheck2, Scale, ShieldAlert } from "lucide-react";
+import {
+  formatCertificatesBibtex,
+  formatUSDC,
+  parseUSDCToStroops,
+  type BountyDetail,
+  type VerdictOutcome,
+} from "@labquorum/sdk";
+import { CheckCircle2, Download, FileCheck2, Scale, ShieldAlert } from "lucide-react";
 import { getLabQuorumClient, shortAddr } from "@/lib/config";
+import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
 import { CopyButton } from "@/components/CopyButton";
@@ -349,17 +356,41 @@ export default function BountyDetailPage() {
       )}
 
       {certificate && (
-        <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-6 space-y-2">
-          <div className="flex items-center gap-2 font-semibold text-emerald-950">
-            <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-            Replication Certificate #{certificate.cert_id} ({certificate.outcome})
+        <div className="rounded-xl border border-emerald-300 bg-emerald-50/60 p-6 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold text-emerald-950">
+              <CheckCircle2 className="h-5 w-5 text-emerald-700" />
+              Replication Certificate #{certificate.cert_id} ({certificate.outcome})
+            </div>
+            <div className="flex items-center gap-2">
+              <CopyButton
+                value={formatCertificatesBibtex([certificate], metadata ?? undefined)}
+                label="Copy BibTeX"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  downloadTextFile(
+                    `labquorum-cert-${certificate.cert_id}.bib`,
+                    "application/x-bibtex;charset=utf-8",
+                    formatCertificatesBibtex([certificate], metadata ?? undefined)
+                  )
+                }
+                className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-white px-2.5 py-0.5 text-[11px] font-medium text-emerald-950 hover:bg-emerald-100"
+              >
+                <Download className="h-3 w-3" /> .bib
+              </button>
+            </div>
           </div>
           <div className="text-xs font-mono text-emerald-900 space-y-1">
             <div>Replicator: {certificate.replicator}</div>
             <div>Quorum Votes: {certificate.quorum_votes}</div>
-            <div>Report Hash: {certificate.report_hash}</div>
+            <div className="break-all">Report Hash: {certificate.report_hash}</div>
             <div>Disputed: {certificate.disputed ? "Yes" : "No"}</div>
           </div>
+          <pre className="rounded-lg border border-emerald-200 bg-white/90 p-3 text-[11px] font-mono text-[#14181f] overflow-x-auto">
+            {formatCertificatesBibtex([certificate], metadata ?? undefined)}
+          </pre>
         </div>
       )}
 

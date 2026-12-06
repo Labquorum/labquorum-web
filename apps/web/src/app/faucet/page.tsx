@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatUSDC, type Reviewer } from "@labquorum/sdk";
-import { Coins, UserCheck } from "lucide-react";
+import { formatUSDC, type DomainSteward, type Reviewer } from "@labquorum/sdk";
+import { Award, Coins, UserCheck } from "lucide-react";
 import { APP_CONFIG, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { useWallet } from "@/components/WalletContext";
 import { CopyButton } from "@/components/CopyButton";
@@ -11,15 +11,15 @@ export default function TestnetSetupPage() {
   const { address, connect, signTx } = useWallet();
   const [balance, setBalance] = useState<bigint | null>(null);
   const [reviewers, setReviewers] = useState<Reviewer[]>([]);
+  const [stewards, setStewards] = useState<DomainSteward[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    getLabQuorumClient()
-      .listReviewers(undefined, true)
-      .then(setReviewers)
-      .catch(() => {});
+    const client = getLabQuorumClient();
+    client.listReviewers(undefined, true).then(setReviewers).catch(() => {});
+    client.listDomainStewards().then(setStewards).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -137,6 +137,27 @@ export default function TestnetSetupPage() {
                 <span className="px-2 py-0.5 rounded bg-stone-100 font-mono">{r.domain}</span>
                 <span className="text-[#525b6c]">
                   {r.quorum_agreements}/{r.verdicts_submitted} quorum agreements
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-xl border border-[#dfdcd3] bg-white p-6 space-y-3">
+        <h2 className="font-semibold flex items-center gap-2">
+          <Award className="h-5 w-5 text-[#1e40af]" /> Institutional Domain Stewards ({stewards.length})
+        </h2>
+        {stewards.length === 0 ? (
+          <p className="text-sm text-[#525b6c]">No delegated domain stewards indexed yet.</p>
+        ) : (
+          <div className="divide-y divide-[#dfdcd3]">
+            {stewards.map((s) => (
+              <div key={s.domain} className="py-2.5 flex items-center justify-between text-xs">
+                <span className="px-2 py-0.5 rounded bg-stone-100 font-mono font-semibold">{s.domain}</span>
+                <span className="font-mono inline-flex items-center gap-2">
+                  <span>{shortAddr(s.steward)}</span>
+                  <CopyButton value={s.steward} label="Copy" />
                 </span>
               </div>
             ))}

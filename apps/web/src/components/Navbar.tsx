@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, FlaskConical, ShieldCheck, PlusCircle, Coins, Wallet } from "lucide-react";
+import { Activity, Award, Coins, FlaskConical, PlusCircle, ShieldCheck, Wallet } from "lucide-react";
 import { useWallet } from "./WalletContext";
 import { shortAddr } from "@/lib/config";
 
@@ -14,6 +14,7 @@ export function Navbar() {
     { href: "/", label: "Bounties", icon: FlaskConical },
     { href: "/bounties/create", label: "Fund Bounty", icon: PlusCircle },
     { href: "/verify", label: "Verify Artifact", icon: ShieldCheck },
+    { href: "/steward", label: "Stewards", icon: Award },
     { href: "/dashboard", label: "My Activity", icon: Activity },
     { href: "/faucet", label: "Testnet Setup", icon: Coins },
   ];

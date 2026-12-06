@@ -13,6 +13,8 @@ import {
   normalizeReviewerFromRpc,
   normalizeVoteFromRpc,
   parseUSDCToStroops,
+  scBool,
+  scOptionAddress,
   scVerdictOutcome,
 } from "./xdr.js";
 
@@ -128,4 +130,13 @@ test("formatCertificatesCsv and formatCertificatesBibtex format citation exports
   assert.match(bib, /@misc\{labquorum_cert_1,/);
   assert.match(bib, /doi = \{10\.1145\/999999\}/);
   assert.match(bib, /Artifact SHA-256: aaaa/);
+});
+
+test("scOptionAddress and scBool encode Soroban optionals and booleans", () => {
+  assert.equal(decodeScVal(scOptionAddress(null)), null);
+  assert.equal(
+    decodeScVal(scOptionAddress("GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF")),
+    "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+  );
+  assert.equal(decodeScVal(scBool(true)), true);
 });
