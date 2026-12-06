@@ -1,13 +1,13 @@
 <p align="center">
-  <a href="https://github.com/smog123/labquorum-web/actions/workflows/ci.yml">
-    <img src="https://github.com/smog123/labquorum-web/actions/workflows/ci.yml/badge.svg" alt="CI" />
+  <a href="https://github.com/Labquorum/labquorum-web/actions/workflows/ci.yml">
+    <img src="https://github.com/Labquorum/labquorum-web/actions/workflows/ci.yml/badge.svg" alt="CI" />
   </a>
   <img src="https://img.shields.io/badge/next.js-16.5-black" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/stellar--sdk-17.5.0-blue" alt="stellar-sdk 17.5.0" />
   <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="Apache 2.0" />
 </p>
 
-# LabQuorum — Web App, SDK & Docs | [Live Docs](https://smog123.github.io/labquorum-web/)
+# LabQuorum — Web App, SDK & Docs | [Live Docs](https://labquorum.github.io/labquorum-web/)
 
 Monorepo containing the **@labquorum/sdk** TypeScript package, **Next.js 16** web application (`apps/web`), and GitBook-compatible documentation (`docs/`) for the **LabQuorum** open-science replication protocol on Stellar.
 
@@ -39,8 +39,8 @@ pnpm dev
 
 ## Related Repositories
 
-- [`labquorum-contracts`](https://github.com/smog123/labquorum-contracts) — Rust / Soroban smart contracts (live on Testnet)
-- [`labquorum-indexer`](https://github.com/smog123/labquorum-indexer) — Go Soroban RPC event indexer and REST API
+- [`labquorum-contracts`](https://github.com/Labquorum/labquorum-contracts) — Rust / Soroban smart contracts (live on Testnet)
+- [`labquorum-indexer`](https://github.com/Labquorum/labquorum-indexer) — Go Soroban RPC event indexer and REST API
 
 ## Maintainers
 
@@ -52,6 +52,6 @@ pnpm dev
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
-<a href="https://github.com/smog123/labquorum-web/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=smog123/labquorum-web" alt="Contributors" />
+<a href="https://github.com/Labquorum/labquorum-web/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=Labquorum/labquorum-web" alt="Contributors" />
 </a>

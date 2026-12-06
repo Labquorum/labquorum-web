@@ -1,5 +1,5 @@
 {
-  "buildCommand": "cd ../.. && pnpm install && pnpm --filter @labquorum/sdk build && pnpm --filter @labquorum/web build",
+  "buildCommand": "cd ../.. && pnpm install --config.strict-dep-builds=false && pnpm --filter @labquorum/sdk build && pnpm --filter @labquorum/web build",
   "outputDirectory": ".next",
   "framework": "nextjs"
 }
