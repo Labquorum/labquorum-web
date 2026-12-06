@@ -37,10 +37,11 @@ const tx = await client.buildClaimBountyTx("GCLAIMANT...", bounties[0].id);
 |---|---|---|
 | `GET` | `/health` | Service status, last indexed ledger, contract IDs |
 | `GET` | `/api/v1/stats` | Protocol totals (`total_bounties`, `total_certificates`, `total_escrowed`) |
-| `GET` | `/api/v1/bounties` | Filterable by `status`, `domain`, `sponsor`, `claimant` |
+| `GET` | `/api/v1/bounties` | Filterable by `status`, `domain`, `sponsor`, `claimant`, `limit`, `offset` |
 | `GET` | `/api/v1/bounties/{id}` | Bounty state, votes, linked certificate, and rubric metadata |
 | `POST` | `/api/v1/bounties/metadata` | Store DOI, repo URL, summary, and reproduction steps |
-| `GET` | `/api/v1/certificates` | List all minted certificates |
+| `GET` | `/api/v1/certificates` | List all minted certificates (`limit`, `offset`) |
+| `GET` | `/api/v1/certificates/feed.json` | JSON Feed 1.1 of latest 50 minted replication certificates |
 | `GET` | `/api/v1/certificates/by-artifact/{hash}` | Look up replication certificates by SHA-256 |
 | `GET` | `/api/v1/reviewers` | List accredited reviewers |
 | `POST` | `/api/v1/verify-artifact` | Hash uploaded content and check matching certificates |

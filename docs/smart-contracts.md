@@ -13,7 +13,10 @@ Maintains accredited domain reviewers, protocol parameters, and historical agree
 | `accept_admin` | `pending_admin` | — | `Result<(), RegistryError>` |
 | `set_escrow` | `admin` | `escrow: Address` | `Result<(), RegistryError>` |
 | `update_params` | `admin` | `params: ProtocolParams` | `Result<(), RegistryError>` |
+| `set_domain_steward` | `admin` | `domain: Symbol, steward: Option<Address>` | `Result<(), RegistryError>` |
 | `register_reviewer` | `admin` | `reviewer: Address, domain: Symbol, affiliation_hash: BytesN<32>` | `Result<(), RegistryError>` |
+| `register_reviewer_by_steward` | `steward` | `steward, reviewer, domain, affiliation_hash` | `Result<(), RegistryError>` |
+| `get_domain_steward` | Read-only | `domain: Symbol` | `Option<Address>` |
 | `set_reviewer_status` | `admin` | `reviewer: Address, active: bool` | `Result<(), RegistryError>` |
 | `record_verdict_stats` | `escrow` | `reviewer: Address, agreed_with_quorum: bool` | `Result<(), RegistryError>` |
 | `is_active_reviewer` | Read-only | `reviewer: Address, domain: Symbol` | `bool` |
@@ -31,6 +34,7 @@ Stores immutable verification certificates and indexes them by `artifact_hash`.
 | `mint_certificate` | `escrow` | `bounty_id, artifact_hash, target_uri, report_hash, report_uri, domain, replicator, outcome, quorum_votes` | `Result<u64, RepRegistryError>` |
 | `flag_disputed` | `admin` | `cert_id: u64, disputed: bool` | `Result<(), RepRegistryError>` |
 | `get_certificate` | Read-only | `cert_id: u64` | `Option<ReplicationCertificate>` |
+| `get_certificates_paginated` | Read-only | `offset: u64, limit: u32` | `Vec<ReplicationCertificate>` |
 | `get_certs_by_artifact` | Read-only | `artifact_hash: BytesN<32>` | `Vec<u64>` |
 | `cert_count` | Read-only | — | `u64` |
 
@@ -48,7 +52,9 @@ Holds USDC deposits and claimant bonds, validates reviewer quorums, and triggers
 | `submit_replication` | `claimant` | `claimant, bounty_id, report_hash, report_uri` | `Result<(), EscrowError>` |
 | `cast_verdict` | `reviewer` | `reviewer, bounty_id, verdict: VerdictOutcome, notes_hash` | `Result<(), EscrowError>` |
 | `expire_bounty` | `caller` | `caller: Address, bounty_id: u64` | `Result<(), EscrowError>` |
+| `batch_expire_bounties` | `caller` | `caller: Address, bounty_ids: Vec<u64>` (max 20) | `Result<u32, EscrowError>` |
 | `get_bounty` | Read-only | `bounty_id: u64` | `Option<Bounty>` |
+| `get_bounties_paginated` | Read-only | `offset: u64, limit: u32` | `Vec<Bounty>` |
 | `get_votes` | Read-only | `bounty_id: u64` | `Vec<VoteRecord>` |
 
 ## 4. `test_faucet` (Testnet Only)
