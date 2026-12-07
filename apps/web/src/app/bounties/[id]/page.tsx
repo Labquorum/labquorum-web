@@ -46,6 +46,8 @@ export default function BountyDetailPage() {
   const [onChainCommitment, setOnChainCommitment] = useState<string | null>(null);
   const [topUpUsdc, setTopUpUsdc] = useState("25");
   const [topUpPoolUsdc, setTopUpPoolUsdc] = useState("0");
+  const [extendDays, setExtendDays] = useState("14");
+  const [rpcCommitters, setRpcCommitters] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -61,15 +63,20 @@ export default function BountyDetailPage() {
           setErr("Bounty not found on Stellar Testnet.");
           return;
         }
-        const [votes, certificate] = await Promise.all([
+        const [votes, certificate, committers] = await Promise.all([
           client.getVotesFromRpc(bountyId).catch(() => []),
           bounty.certificate_id
             ? client.getCertificateFromRpc(bounty.certificate_id).catch(() => null)
             : Promise.resolve(null),
+          bounty.status === "Submitted"
+            ? client.getCommittersFromRpc(bountyId).catch(() => [])
+            : Promise.resolve([]),
         ]);
+        setRpcCommitters(committers);
         setDetail({
           bounty,
           votes,
+          pending_commitments: committers.length,
           certificate: certificate ?? undefined,
         });
       } catch (rpcErr) {
@@ -317,6 +324,34 @@ export default function BountyDetailPage() {
                     Top Up
                   </button>
                 </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    value={extendDays}
+                    onChange={(e) => setExtendDays(e.target.value)}
+                    title="Days to add to claim deadline"
+                    className="w-16 rounded-md border border-[#dfdcd3] px-2.5 py-2 text-xs font-mono"
+                  />
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      execTx((addr) => {
+                        const addSecs = Math.max(1, Number(extendDays) || 14) * 86400;
+                        const baseTs = Math.max(bounty.claim_deadline, Math.floor(Date.now() / 1000));
+                        return getLabQuorumClient().buildExtendClaimDeadlineTx({
+                          sponsor: addr,
+                          bountyId: bounty.id,
+                          newDeadlineUnix: baseTs + addSecs,
+                        });
+                      })
+                    }
+                    className="rounded-md border border-[#dfdcd3] px-3 py-2 text-sm font-medium text-[#14181f] hover:bg-stone-50 disabled:opacity-50"
+                  >
+                    Extend +{extendDays}d
+                  </button>
+                </div>
                 <button
                   disabled={busy}
                   onClick={() =>
@@ -442,7 +477,9 @@ export default function BountyDetailPage() {
             Current tallies — Reproduced: {bounty.reproduced_votes} · FailedToReproduce:{" "}
             {bounty.failed_votes} · Inconclusive: {bounty.inconclusive_votes} (needs{" "}
             {bounty.required_quorum})
-            {detail.pending_commitments ? ` · Pending commitments: ${detail.pending_commitments}` : ""}
+            {(detail.pending_commitments || rpcCommitters.length) > 0
+              ? ` · Pending commitments: ${detail.pending_commitments ?? rpcCommitters.length}`
+              : ""}
           </p>
 
           <div className="grid sm:grid-cols-2 gap-4">

@@ -15,20 +15,34 @@ import { CopyButton } from "@/components/CopyButton";
 export default function VerifyArtifactPage() {
   const [hashInput, setHashInput] = useState("");
   const [domainFilter, setDomainFilter] = useState("");
+  const [outcomeFilter, setOutcomeFilter] = useState("");
+  const [disputedFilter, setDisputedFilter] = useState("");
   const [certs, setCerts] = useState<Certificate[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function browseDomain(domain: string) {
+  async function browseCertificates(
+    domain = domainFilter,
+    outcome = outcomeFilter,
+    disputedRaw = disputedFilter
+  ) {
     setError(null);
     setDomainFilter(domain);
+    setOutcomeFilter(outcome);
+    setDisputedFilter(disputedRaw);
     setSearching(true);
     const client = getLabQuorumClient();
     try {
-      const list = await client.listCertificates({ domain: domain || undefined });
+      const disputed =
+        disputedRaw === "true" ? true : disputedRaw === "false" ? false : undefined;
+      const list = await client.listCertificates({
+        domain: domain || undefined,
+        outcome: outcome || undefined,
+        disputed,
+      });
       setCerts(list);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Domain lookup failed");
+      setError(e instanceof Error ? e.message : "Certificate filter lookup failed");
     } finally {
       setSearching(false);
     }
@@ -114,16 +128,49 @@ export default function VerifyArtifactPage() {
           </button>
           <select
             value={domainFilter}
-            onChange={(e) => browseDomain(e.target.value)}
+            onChange={(e) => browseCertificates(e.target.value, outcomeFilter, disputedFilter)}
             className="rounded-md border border-[#dfdcd3] bg-white px-2.5 py-1 text-xs text-[#14181f]"
           >
-            <option value="">Browse All Certificates by Domain...</option>
+            <option value="">Browse All Domains...</option>
             {DOMAINS.map((d) => (
               <option key={d.code} value={d.code}>
                 {d.code} — {d.label}
               </option>
             ))}
           </select>
+          <select
+            value={outcomeFilter}
+            onChange={(e) => browseCertificates(domainFilter, e.target.value, disputedFilter)}
+            className="rounded-md border border-[#dfdcd3] bg-white px-2.5 py-1 text-xs text-[#14181f]"
+          >
+            <option value="">All Outcomes</option>
+            <option value="Reproduced">Reproduced</option>
+            <option value="FailedToReproduce">FailedToReproduce</option>
+          </select>
+          <select
+            value={disputedFilter}
+            onChange={(e) => browseCertificates(domainFilter, outcomeFilter, e.target.value)}
+            className="rounded-md border border-[#dfdcd3] bg-white px-2.5 py-1 text-xs text-[#14181f]"
+          >
+            <option value="">All Statuses</option>
+            <option value="false">Undisputed Only</option>
+            <option value="true">Disputed Only</option>
+          </select>
+          <a
+            href={getLabQuorumClient().getCertificatesExportCsvUrl({
+              domain: domainFilter || undefined,
+              outcome: outcomeFilter || undefined,
+              disputed:
+                disputedFilter === "true"
+                  ? true
+                  : disputedFilter === "false"
+                    ? false
+                    : undefined,
+            })}
+            className="inline-flex items-center gap-1 text-[#1e40af] hover:underline"
+          >
+            <Download className="h-3 w-3" /> Export Indexer CSV
+          </a>
         </div>
 
         {error && <div className="text-sm text-rose-700">{error}</div>}

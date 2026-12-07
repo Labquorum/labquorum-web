@@ -114,7 +114,28 @@ test.beforeEach(async ({ page }) => {
     })
   );
 
-  await page.route("**/api/v1/reviewers**", (route) =>
+  await page.route("**/api/v1/domains", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        domains: [
+          {
+            domain: "CS_SYS",
+            total_bounties: 2,
+            open_bounties: 1,
+            finalized_bounties: 1,
+            total_certificates: 1,
+            active_reviewers: 2,
+            total_escrowed: 500_000_000,
+            total_paid_out: 1_200_000_000,
+          },
+        ],
+      }),
+    })
+  );
+
+  await page.route("**/api/v1/reviewers", (route) =>
     route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -133,6 +154,32 @@ test.beforeEach(async ({ page }) => {
       }),
     })
   );
+
+  await page.route("**/api/v1/reviewers/leaderboard**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        reviewers: [
+          {
+            reviewer: {
+              address: "GREV1111111111111111111111111111111111111111111111111111",
+              domain: "CS_SYS",
+              affiliation_hash: "c".repeat(64),
+              active: true,
+              verdicts_submitted: 4,
+              quorum_agreements: 4,
+              registered_at: 1_796_400_000,
+            },
+            agreement_rate_pct: 100,
+          },
+        ],
+        total: 1,
+        limit: 10,
+        offset: 0,
+      }),
+    })
+  );
 });
 
 test("home page renders protocol stats and bounty feed", async ({ page }) => {
@@ -141,6 +188,7 @@ test("home page renders protocol stats and bounty feed", async ({ page }) => {
     page.getByRole("heading", { name: /Fund reproducible science/i })
   ).toBeVisible();
   await expect(page.getByText("TLA+ Raft Safety Specification")).toBeVisible();
+  await expect(page.getByText("1 open · 1 certs · 2 rev")).toBeVisible();
   await expect(page.getByRole("link", { name: /Export CSV/i })).toBeVisible();
 });
 
@@ -168,6 +216,7 @@ test("verify page looks up seeded Certificate #1", async ({ page }) => {
   await page.getByRole("button", { name: "Try seeded Testnet Certificate #1" }).click();
   await expect(page.getByText(/Certificate #1 · Reproduced/i)).toBeVisible();
   await expect(page.getByText(/CS_SYS · 2 votes/i)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Export Indexer CSV/i })).toBeVisible();
 });
 
 test("badge SVG API returns 200 with image/svg+xml content-type", async ({ request }) => {
@@ -190,6 +239,8 @@ test("bounty detail renders blinded commit-reveal verdict mode", async ({ page }
 test("stewards and faucet pages render indexed governance and setup panels", async ({ page }) => {
   await page.goto("/steward");
   await expect(page.getByRole("heading", { name: /Institutional Domain Stewards/i })).toBeVisible();
+  await expect(page.getByText(/Reviewer Quorum Leaderboard/i)).toBeVisible();
+  await expect(page.getByText(/Batch Accredit Reviewer Cohort/i)).toBeVisible();
   await expect(page.getByText(/Indexed Reviewer Directory \(1\)/i)).toBeVisible();
 
   await page.goto("/faucet");

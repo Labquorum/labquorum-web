@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatUSDC, type Bounty, type ProtocolStats } from "@labquorum/sdk";
+import { formatUSDC, type Bounty, type DomainSummary, type ProtocolStats } from "@labquorum/sdk";
 import { ArrowRight, CheckCircle2, Clock, Download, ExternalLink, FlaskConical } from "lucide-react";
 import { APP_CONFIG, DOMAINS, explorerContractUrl, getLabQuorumClient, shortAddr } from "@/lib/config";
 
@@ -19,6 +19,7 @@ const PAGE_SIZE = 12;
 
 export default function HomePage() {
   const [stats, setStats] = useState<ProtocolStats | null>(null);
+  const [domainSummaries, setDomainSummaries] = useState<DomainSummary[]>([]);
   const [bounties, setBounties] = useState<Bounty[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [domainFilter, setDomainFilter] = useState("");
@@ -45,8 +46,9 @@ export default function HomePage() {
       setError(null);
       const client = getLabQuorumClient();
       try {
-        const [st, page] = await Promise.all([
+        const [st, doms, page] = await Promise.all([
           client.getStats(),
+          client.getDomainSummaries().catch(() => []),
           searchQuery
             ? client.searchBountiesPage(searchQuery, {
                 status: statusFilter,
@@ -63,6 +65,7 @@ export default function HomePage() {
         ]);
         if (!active) return;
         setStats(st);
+        setDomainSummaries(doms);
         setBounties(page.bounties);
         setTotalBounties(page.total);
         setHasNextPage(page.next_offset !== undefined);
@@ -215,6 +218,37 @@ export default function HomePage() {
               </a>
             )}
           </div>
+        </section>
+      )}
+
+      {domainSummaries.length > 0 && (
+        <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {domainSummaries.map((d) => {
+            const activeDom = domainFilter === d.domain;
+            return (
+              <button
+                key={d.domain}
+                type="button"
+                onClick={() => {
+                  setOffset(0);
+                  setDomainFilter(activeDom ? "" : d.domain);
+                }}
+                className={`text-left rounded-lg border p-3 transition ${
+                  activeDom
+                    ? "border-[#1e40af] bg-blue-50/70"
+                    : "border-[#dfdcd3] bg-white hover:border-[#1e40af]/50"
+                }`}
+              >
+                <div className="flex items-center justify-between text-xs font-mono font-semibold text-[#14181f]">
+                  <span>{d.domain}</span>
+                  <span className="text-[#1e40af]">{d.total_bounties}</span>
+                </div>
+                <div className="mt-1 text-[11px] text-[#525b6c]">
+                  {d.open_bounties} open · {d.total_certificates} certs · {d.active_reviewers} rev
+                </div>
+              </button>
+            );
+          })}
         </section>
       )}
 

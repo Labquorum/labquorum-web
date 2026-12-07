@@ -2,8 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import type { DomainSteward, Reviewer, ReviewerStats } from "@labquorum/sdk";
-import { Award, ShieldPlus, Users, X } from "lucide-react";
+import type {
+  DomainSteward,
+  Reviewer,
+  ReviewerLeaderboardEntry,
+  ReviewerStats,
+} from "@labquorum/sdk";
+import { Award, ShieldPlus, Trophy, Users, X } from "lucide-react";
 import { APP_CONFIG, DOMAINS, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
@@ -13,6 +18,7 @@ export default function StewardPage() {
   const { address, connect, signTx } = useWallet();
   const [stewards, setStewards] = useState<DomainSteward[]>([]);
   const [reviewers, setReviewers] = useState<Reviewer[]>([]);
+  const [leaderboard, setLeaderboard] = useState<ReviewerLeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -21,6 +27,9 @@ export default function StewardPage() {
   const [revAddr, setRevAddr] = useState("");
   const [revDomain, setRevDomain] = useState("CS_SYS");
   const [affiliationText, setAffiliationText] = useState("MIT CSAIL Distributed Systems Lab");
+  const [batchAddrs, setBatchAddrs] = useState("");
+  const [batchDomain, setBatchDomain] = useState("CS_SYS");
+  const [batchAffText, setBatchAffText] = useState("University Peer Review Cohort");
 
   const [stewardDomain, setStewardDomain] = useState("CS_SYS");
   const [stewardAddr, setStewardAddr] = useState("");
@@ -34,12 +43,14 @@ export default function StewardPage() {
     setLoading(true);
     const client = getLabQuorumClient();
     try {
-      const [sList, rList] = await Promise.all([
+      const [sList, rList, lbPage] = await Promise.all([
         client.listDomainStewards(),
         client.listReviewers(undefined, false),
+        client.getReviewerLeaderboard({ limit: 10 }).catch(() => ({ reviewers: [] })),
       ]);
       setStewards(sList);
       setReviewers(rList);
+      setLeaderboard(lbPage.reviewers);
     } catch {
       if (APP_CONFIG.contracts.reviewerRegistryId) {
         const rpcStewards: DomainSteward[] = [];
@@ -228,6 +239,101 @@ export default function StewardPage() {
         </div>
       </div>
 
+      <div className="rounded-xl border border-[#dfdcd3] bg-white p-6 space-y-4">
+        <h2 className="font-semibold flex items-center gap-2">
+          <Users className="h-5 w-5 text-[#1e40af]" /> Batch Accredit Reviewer Cohort (up to 20)
+        </h2>
+        <p className="text-xs text-[#525b6c]">
+          Onboards up to 20 reviewer wallets in a single transaction using{" "}
+          <code className="font-mono">ReviewerRegistry.batch_register_reviewers</code> (admin or domain steward).
+        </p>
+        <div className="grid md:grid-cols-2 gap-3 text-sm">
+          <textarea
+            rows={3}
+            value={batchAddrs}
+            onChange={(e) => setBatchAddrs(e.target.value)}
+            placeholder="Paste G... reviewer addresses separated by newlines or commas"
+            className="w-full rounded-md border border-[#dfdcd3] px-3 py-2 font-mono text-xs"
+          />
+          <div className="space-y-2">
+            <select
+              value={batchDomain}
+              onChange={(e) => setBatchDomain(e.target.value)}
+              className="w-full rounded-md border border-[#dfdcd3] bg-white px-3 py-2 text-sm"
+            >
+              {DOMAINS.map((d) => (
+                <option key={d.code} value={d.code}>
+                  {d.code} — {d.label}
+                </option>
+              ))}
+            </select>
+            <input
+              value={batchAffText}
+              onChange={(e) => setBatchAffText(e.target.value)}
+              placeholder="Shared department affiliation reference"
+              className="w-full rounded-md border border-[#dfdcd3] px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={busy || !batchAddrs.trim()}
+          onClick={() => {
+            const list = batchAddrs
+              .split(/[\s,;]+/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            if (list.length === 0 || list.length > 20) {
+              setErr("Provide 1 to 20 reviewer Stellar addresses for batch_register_reviewers.");
+              return;
+            }
+            submitContractTx(`Batch accredit ${list.length} reviewer(s)`, async (signer) => {
+              const affHex = await sha256HexFromText(batchAffText || "university-cohort");
+              return getLabQuorumClient().buildBatchRegisterReviewersTx({
+                caller: signer,
+                reviewers: list,
+                domain: batchDomain,
+                affiliationHashesHex: list.map(() => affHex),
+              });
+            });
+          }}
+          className="rounded-md bg-[#1e40af] px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+        >
+          Sign &amp; Batch Accredit Cohort
+        </button>
+      </div>
+
+      {leaderboard.length > 0 && (
+        <div className="rounded-xl border border-[#dfdcd3] bg-white p-6 space-y-3">
+          <h2 className="font-semibold flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-[#1e40af]" /> Reviewer Quorum Leaderboard
+          </h2>
+          <div className="divide-y divide-[#dfdcd3]">
+            {leaderboard.map((entry, idx) => (
+              <div
+                key={entry.reviewer.address}
+                onClick={() => openReviewerDrawer(entry.reviewer)}
+                className="py-2.5 px-2 -mx-2 rounded-md flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-[#f8f7f3] cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 font-mono">
+                  <span className="w-5 text-[#525b6c] font-semibold">#{idx + 1}</span>
+                  <span className="text-[#1e40af] font-medium">{shortAddr(entry.reviewer.address)}</span>
+                  <span className="px-2 py-0.5 rounded bg-stone-100">{entry.reviewer.domain}</span>
+                </div>
+                <div className="flex items-center gap-3 font-mono text-[#525b6c]">
+                  <span>
+                    {entry.reviewer.quorum_agreements}/{entry.reviewer.verdicts_submitted} agreed
+                  </span>
+                  <span className="font-semibold text-[#14181f]">
+                    {entry.agreement_rate_pct.toFixed(0)}%
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="rounded-xl border border-[#dfdcd3] bg-white p-6 space-y-3">
         <h2 className="font-semibold">Active Domain Stewards ({stewards.length})</h2>
         {loading ? (
@@ -293,13 +399,23 @@ export default function StewardPage() {
                     type="button"
                     disabled={busy}
                     onClick={() =>
-                      submitContractTx(r.active ? "Suspend reviewer" : "Activate reviewer", (signer) =>
-                        getLabQuorumClient().buildSetReviewerStatusTx({
-                          admin: signer,
-                          reviewer: r.address,
-                          active: !r.active,
-                        })
-                      )
+                      submitContractTx(r.active ? "Suspend reviewer" : "Activate reviewer", (signer) => {
+                        const isDomainSteward = stewards.some(
+                          (s) => s.domain === r.domain && s.steward === signer
+                        );
+                        const client = getLabQuorumClient();
+                        return isDomainSteward
+                          ? client.buildSetReviewerStatusByStewardTx({
+                              caller: signer,
+                              reviewer: r.address,
+                              active: !r.active,
+                            })
+                          : client.buildSetReviewerStatusTx({
+                              admin: signer,
+                              reviewer: r.address,
+                              active: !r.active,
+                            });
+                      })
                     }
                     className="rounded border border-[#dfdcd3] px-2 py-0.5 text-[11px] hover:bg-stone-50 disabled:opacity-50"
                   >

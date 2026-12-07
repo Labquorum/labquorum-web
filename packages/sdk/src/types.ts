@@ -137,6 +137,29 @@ export interface ReviewerStats {
   recent_verdicts: VerdictVote[];
 }
 
+export interface ReviewerLeaderboardEntry {
+  reviewer: Reviewer;
+  agreement_rate_pct: number;
+}
+
+export interface PaginatedReviewerLeaderboard {
+  reviewers: ReviewerLeaderboardEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface DomainSummary {
+  domain: string;
+  total_bounties: number;
+  open_bounties: number;
+  finalized_bounties: number;
+  total_certificates: number;
+  active_reviewers: number;
+  total_escrowed: number;
+  total_paid_out: number;
+}
+
 export interface LabQuorumContracts {
   reviewerRegistryId: string;
   replicationRegistryId: string;

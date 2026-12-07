@@ -184,6 +184,55 @@ test("LabQuorumClient queries search, stewards, and builds top-up transactions v
         { status: 200, headers: { "Content-Type": "application/json" } }
       );
     }
+    if (url.includes("/api/v1/domains")) {
+      return new Response(
+        JSON.stringify({
+          domains: [
+            {
+              domain: "CS_SYS",
+              total_bounties: 3,
+              open_bounties: 1,
+              finalized_bounties: 2,
+              total_certificates: 2,
+              active_reviewers: 4,
+              total_escrowed: 500_000_000,
+              total_paid_out: 1_000_000_000,
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/reviewers/leaderboard")) {
+      return new Response(
+        JSON.stringify({
+          reviewers: [
+            {
+              reviewer: {
+                address: "GREV1",
+                domain: "CS_SYS",
+                affiliation_hash: "aa".repeat(32),
+                active: true,
+                verdicts_submitted: 5,
+                quorum_agreements: 5,
+                registered_at: 1700000000,
+              },
+              agreement_rate_pct: 100,
+            },
+          ],
+          total: 1,
+          limit: 20,
+          offset: 0,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    if (url.includes("/api/v1/certificates")) {
+      return new Response(
+        JSON.stringify({ certificates: [], total: 0, limit: 20, offset: 0 }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
     throw new Error(`Unexpected URL ${url}`);
   }) as typeof fetch;
 
@@ -196,6 +245,20 @@ test("LabQuorumClient queries search, stewards, and builds top-up transactions v
     const stewards = await client.listDomainStewards();
     assert.equal(stewards.length, 1);
     assert.equal(stewards[0].domain, "CS_SYS");
+
+    const domains = await client.getDomainSummaries();
+    assert.equal(domains.length, 1);
+    assert.equal(domains[0].total_certificates, 2);
+
+    const lb = await client.getReviewerLeaderboard({ domain: "CS_SYS", limit: 5 });
+    assert.equal(lb.total, 1);
+    assert.equal(lb.reviewers[0].agreement_rate_pct, 100);
+
+    await client.listCertificatesPage({ domain: "CS_SYS", outcome: "Reproduced", disputed: false });
+    assert.match(
+      seenUrls[seenUrls.length - 1],
+      /\/api\/v1\/certificates\?domain=CS_SYS&outcome=Reproduced&disputed=false/
+    );
   } finally {
     globalThis.fetch = origFetch;
   }
@@ -269,9 +332,35 @@ test("LabQuorumClient queries search, stewards, and builds top-up transactions v
     });
     assert.equal(txAff.operations.length, 1);
 
+    const txExt = await client.buildExtendClaimDeadlineTx({
+      sponsor: signer,
+      bountyId: 2,
+      newDeadlineUnix: 1_900_000_000,
+    });
+    assert.equal(txExt.operations.length, 1);
+
+    const txStatusSteward = await client.buildSetReviewerStatusByStewardTx({
+      caller: signer,
+      reviewer: signer,
+      active: false,
+    });
+    assert.equal(txStatusSteward.operations.length, 1);
+
+    const txBatchRev = await client.buildBatchRegisterReviewersTx({
+      caller: signer,
+      reviewers: [signer],
+      domain: "CS_SYS",
+      affiliationHashesHex: ["dd".repeat(32)],
+    });
+    assert.equal(txBatchRev.operations.length, 1);
+
     assert.equal(
       client.getBountiesExportCsvUrl({ domain: "CS_SYS", status: "Finalized" }),
       "https://indexer.example.invalid/api/v1/bounties/export.csv?status=Finalized&domain=CS_SYS"
+    );
+    assert.equal(
+      client.getCertificatesExportCsvUrl({ domain: "BIOMED", outcome: "Reproduced", disputed: false }),
+      "https://indexer.example.invalid/api/v1/certificates/export.csv?domain=BIOMED&outcome=Reproduced&disputed=false"
     );
     assert.equal((decodeScVal(scBountyStatus("Submitted")) as string[])[0], "Submitted");
   } finally {

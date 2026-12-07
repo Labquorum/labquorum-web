@@ -52,17 +52,20 @@ const commitTx = await client.buildCommitVerdictTx({
 | `GET` | `/openapi.yaml` | OpenAPI 3.1 YAML specification |
 | `GET` | `/docs` | Interactive Scalar OpenAPI documentation explorer |
 | `GET` | `/api/v1/stats` | Protocol totals (`total_bounties`, `total_certificates`, `total_escrowed`) |
+| `GET` | `/api/v1/domains` | Per-domain breakdown of bounties, certificates, reviewers, and escrow |
 | `GET` | `/api/v1/bounties` | Filterable by `status`, `domain`, `sponsor`, `claimant`, `limit`, `offset` |
 | `GET` | `/api/v1/bounties/search` | Search title, SHA-256, domain, DOI, and summary |
 | `GET` | `/api/v1/bounties/export.csv` | Export filtered bounty ledger as RFC-4180 CSV |
 | `GET` | `/api/v1/bounties/{id}` | Bounty state, votes, pending commitments, certificate, and metadata |
 | `POST` | `/api/v1/bounties/metadata` | Store DOI, repo URL, summary, and reproduction steps |
-| `GET` | `/api/v1/certificates` | List minted certificates (`artifact_hash`, `domain`, `limit`, `offset`) |
+| `GET` | `/api/v1/certificates` | List minted certificates (`artifact_hash`, `domain`, `outcome`, `replicator`, `disputed`, `limit`, `offset`) |
+| `GET` | `/api/v1/certificates/export.csv` | Export filtered replication certificates as RFC-4180 CSV |
 | `GET` | `/api/v1/certificates/feed.json` | JSON Feed 1.1 of latest 50 minted replication certificates |
 | `GET` | `/api/v1/certificates/feed.xml` | Atom 1.0 XML feed of latest 50 minted replication certificates |
 | `GET` | `/api/v1/certificates/{id}` | Get single replication certificate by ID |
 | `GET` | `/api/v1/certificates/by-artifact/{hash}` | Look up replication certificates by SHA-256 |
 | `GET` | `/api/v1/reviewers` | List accredited reviewers (`domain`, `active`) |
+| `GET` | `/api/v1/reviewers/leaderboard` | Ranked active reviewers by quorum agreements and agreement rate |
 | `GET` | `/api/v1/reviewers/{address}` | Get reviewer profile by Stellar address |
 | `GET` | `/api/v1/reviewers/{address}/stats` | Reviewer agreement rate and recent verdict projections |
 | `GET` | `/api/v1/stewards` | List active delegated institutional domain stewards |

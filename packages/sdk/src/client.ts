@@ -13,9 +13,11 @@ import type {
   BountyStatus,
   Certificate,
   DomainSteward,
+  DomainSummary,
   LabQuorumConfig,
   PaginatedBounties,
   PaginatedCertificates,
+  PaginatedReviewerLeaderboard,
   ProtocolStats,
   Reviewer,
   ReviewerStats,
@@ -73,6 +75,11 @@ export class LabQuorumClient {
 
   async getStats(): Promise<ProtocolStats> {
     return this.fetchJSON<ProtocolStats>("/api/v1/stats");
+  }
+
+  async getDomainSummaries(): Promise<DomainSummary[]> {
+    const data = await this.fetchJSON<{ domains: DomainSummary[] }>("/api/v1/domains");
+    return data.domains;
   }
 
   private buildBountyQuery(params?: {
@@ -179,27 +186,68 @@ export class LabQuorumClient {
     return this.fetchJSON("/health");
   }
 
-  async listCertificatesPage(params?: {
+  private buildCertificateQuery(params?: {
     artifactHash?: string;
     domain?: string;
+    outcome?: string;
+    replicator?: string;
+    disputed?: boolean;
     limit?: number;
     offset?: number;
-  }): Promise<PaginatedCertificates> {
+  }): string {
     const qs = new URLSearchParams();
     if (params?.artifactHash) qs.set("artifact_hash", params.artifactHash);
     if (params?.domain) qs.set("domain", params.domain);
+    if (params?.outcome) qs.set("outcome", params.outcome);
+    if (params?.replicator) qs.set("replicator", params.replicator);
+    if (params?.disputed !== undefined) qs.set("disputed", String(params.disputed));
     if (params?.limit !== undefined) qs.set("limit", String(params.limit));
     if (params?.offset !== undefined) qs.set("offset", String(params.offset));
-    const suffix = qs.toString() ? `?${qs.toString()}` : "";
-    return this.fetchJSON<PaginatedCertificates>(`/api/v1/certificates${suffix}`);
+    const s = qs.toString();
+    return s ? `?${s}` : "";
+  }
+
+  async listCertificatesPage(params?: {
+    artifactHash?: string;
+    domain?: string;
+    outcome?: string;
+    replicator?: string;
+    disputed?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedCertificates> {
+    return this.fetchJSON<PaginatedCertificates>(
+      `/api/v1/certificates${this.buildCertificateQuery(params)}`
+    );
   }
 
   async listCertificates(
-    filter?: string | { artifactHash?: string; domain?: string; limit?: number; offset?: number }
+    filter?:
+      | string
+      | {
+          artifactHash?: string;
+          domain?: string;
+          outcome?: string;
+          replicator?: string;
+          disputed?: boolean;
+          limit?: number;
+          offset?: number;
+        }
   ): Promise<Certificate[]> {
     const opts = typeof filter === "string" ? { artifactHash: filter } : filter;
     const data = await this.listCertificatesPage(opts);
     return data.certificates;
+  }
+
+  getCertificatesExportCsvUrl(params?: {
+    artifactHash?: string;
+    domain?: string;
+    outcome?: string;
+    replicator?: string;
+    disputed?: boolean;
+  }): string {
+    const base = this.config.indexerUrl.replace(/\/+$/, "");
+    return `${base}/api/v1/certificates/export.csv${this.buildCertificateQuery(params)}`;
   }
 
   async getCertificate(certId: number): Promise<Certificate> {
@@ -215,6 +263,21 @@ export class LabQuorumClient {
   async getReviewerStats(address: string): Promise<ReviewerStats> {
     return this.fetchJSON<ReviewerStats>(
       `/api/v1/reviewers/${encodeURIComponent(address)}/stats`
+    );
+  }
+
+  async getReviewerLeaderboard(params?: {
+    domain?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedReviewerLeaderboard> {
+    const qs = new URLSearchParams();
+    if (params?.domain) qs.set("domain", params.domain);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return this.fetchJSON<PaginatedReviewerLeaderboard>(
+      `/api/v1/reviewers/leaderboard${suffix}`
     );
   }
 
@@ -355,6 +418,15 @@ export class LabQuorumClient {
       return bytesToHex(raw);
     }
     return String(raw).replace(/^0x/i, "").toLowerCase();
+  }
+
+  async getCommittersFromRpc(bountyId: number): Promise<string[]> {
+    const raw = await this.readContract<string[]>(
+      this.config.contracts.bountyEscrowId,
+      "get_committers",
+      [scU64(bountyId)]
+    );
+    return Array.isArray(raw) ? raw.map(String) : [];
   }
 
   async getCertificateFromRpc(certId: number): Promise<Certificate | null> {
@@ -580,6 +652,19 @@ export class LabQuorumClient {
     );
   }
 
+  async buildExtendClaimDeadlineTx(input: {
+    sponsor: string;
+    bountyId: number;
+    newDeadlineUnix: number;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.sponsor,
+      this.config.contracts.bountyEscrowId,
+      "extend_claim_deadline",
+      [scAddress(input.sponsor), scU64(input.bountyId), scU64(input.newDeadlineUnix)]
+    );
+  }
+
   async buildSlashExpiredClaimTx(caller: string, bountyId: number): Promise<Transaction> {
     return this.buildContractTx(
       caller,
@@ -661,6 +746,38 @@ export class LabQuorumClient {
       this.config.contracts.reviewerRegistryId,
       "set_reviewer_status",
       [scAddress(input.reviewer), scBool(input.active)]
+    );
+  }
+
+  async buildSetReviewerStatusByStewardTx(input: {
+    caller: string;
+    reviewer: string;
+    active: boolean;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.caller,
+      this.config.contracts.reviewerRegistryId,
+      "set_reviewer_status_by_steward",
+      [scAddress(input.caller), scAddress(input.reviewer), scBool(input.active)]
+    );
+  }
+
+  async buildBatchRegisterReviewersTx(input: {
+    caller: string;
+    reviewers: string[];
+    domain: string;
+    affiliationHashesHex: string[];
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.caller,
+      this.config.contracts.reviewerRegistryId,
+      "batch_register_reviewers",
+      [
+        scAddress(input.caller),
+        scVec(input.reviewers.map(scAddress)),
+        scSymbol(input.domain),
+        scVec(input.affiliationHashesHex.map(scBytes32)),
+      ]
     );
   }
 
