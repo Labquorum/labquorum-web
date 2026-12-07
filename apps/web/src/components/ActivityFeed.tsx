@@ -124,6 +124,8 @@ function timeAgo(at: number): string {
 
 function eventHref(e: ActivityEvent): string | null {
   if (e.kind.startsWith("challenge_") && e.cert_id !== undefined) return `/challenges?cert=${e.cert_id}`;
+  if ((e.kind === "certificate_minted" || e.kind === "certificate_disputed") && e.cert_id !== undefined)
+    return `/certificates/${e.cert_id}`;
   if (e.bounty_id !== undefined) return `/bounties/${e.bounty_id}`;
   if (e.actor && e.kind.startsWith("reviewer_")) return `/reviewers/${e.actor}`;
   if (e.kind === "steward_updated") return "/steward";

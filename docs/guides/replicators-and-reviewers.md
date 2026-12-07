@@ -27,6 +27,8 @@
 
 Every certificate you earn is aggregated at `/replicators/<your G-address>` in the web app: outcome counts, disputes, domains, USDC earned and each certificate with links to its bounty, report and challenge history. Use **Copy Portfolio Link** to add it to a CV, graduate-school application or lab-position request, and **Export BibTeX** to cite your replications. The `/replicators` page ranks contributors by undisputed certificates, so a disputed certificate never helps your rank.
 
+Each certificate also has its own page at `/certificates/<id>`. It shows whether the certificate is final, still inside its 30-day challenge window, under challenge or disputed, lists every challenge, and offers BibTeX plus a README badge that links back to the page. Share this link when someone needs to check a single result.
+
 ## Your Public Reviewer Profile
 
 Every accredited reviewer has a page at `/reviewers/<your-G-address>`, linked from the **Reviewers** leaderboard and from the vote list on each bounty. It shows your domain, accreditation date, affiliation hash, how many verdicts you cast, how often they matched the final quorum (agreement rate), your recent verdicts and your on-chain activity.

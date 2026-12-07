@@ -26,6 +26,7 @@ labquorum-web/
 2. Open `/faucet`, connect your wallet, click **1. Fund Testnet XLM (Friendbot)**, then **2. Mint 100 Test USDC**.
 3. Open `/bounties/create`, hash a local file or repo URL in-browser, and fund a replication bounty.
 4. Claim a bounty with a refundable 10% bond, submit a report URI + SHA-256, and watch accredited reviewers finalize and mint a certificate on `/verify`.
+5. Share the certificate at `/certificates/<id>`: one link with the artifact and report hashes, the bounty, every challenge, the 30-day challenge window, BibTeX and an embeddable status badge. `/certificates/1` is the seeded Testnet certificate.
 
 ## Deploy
 

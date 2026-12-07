@@ -693,7 +693,10 @@ export default function BountyDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-semibold text-emerald-950">
               <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-              Replication Certificate #{certificate.cert_id} ({certificate.outcome})
+              <Link href={`/certificates/${certificate.cert_id}`} className="hover:underline">
+                Replication Certificate #{certificate.cert_id}
+              </Link>{" "}
+              ({certificate.outcome})
             </div>
             <div className="flex items-center gap-2">
               <CopyButton

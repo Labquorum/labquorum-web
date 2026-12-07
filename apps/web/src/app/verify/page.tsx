@@ -271,7 +271,10 @@ function VerifyArtifact() {
             <div key={c.cert_id} className="rounded-xl border border-[#dfdcd3] bg-white p-5 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-semibold flex items-center gap-2">
-                  Certificate #{c.cert_id} · {c.outcome}
+                  <Link href={`/certificates/${c.cert_id}`} className="hover:underline">
+                    Certificate #{c.cert_id}
+                  </Link>{" "}
+                  · {c.outcome}
                   {c.disputed && (
                     <span className="text-[11px] font-medium px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50 text-rose-800">
                       Disputed

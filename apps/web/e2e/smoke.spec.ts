@@ -334,6 +334,7 @@ test("replicator portfolio renders stats and certificates", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Replication Portfolio" })).toBeVisible();
   await expect(page.getByText("100.00")).toBeVisible();
   await expect(page.getByText("Certificate #1 · Reproduced")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Certificate #1", exact: true })).toHaveAttribute("href", "/certificates/1");
 });
 
 test("activity feed renders on home and as the bounty timeline", async ({ page }) => {
@@ -390,4 +391,54 @@ test("verify page deep link looks up ?hash= and offers a linked badge", async ({
   await page.goto(`/verify?hash=${SEEDED_HASH}`);
   await expect(page.getByText(/Certificate #1 · Reproduced/i)).toBeVisible();
   await expect(page.locator("code").filter({ hasText: "/api/badge/" })).toContainText(`/verify?hash=${SEEDED_HASH})`);
+});
+
+test("certificate page shows details, the open challenge window and a linked badge", async ({ page }) => {
+  const issuedAt = Math.floor(Date.now() / 1000) - 5 * 86_400;
+  await page.route("**/api/v1/certificates/1", (route) => route.fulfill({ json: { ...MOCK_CERT, issued_at: issuedAt } }));
+  await page.route("**/api/v1/challenges?**", (route) =>
+    route.fulfill({ json: { challenges: [], total: 0, limit: 100, offset: 0 } })
+  );
+
+  await page.goto("/certificates/1");
+  await expect(page.getByRole("heading", { name: /Replication Certificate #1/ })).toBeVisible();
+  await expect(page.getByTestId("certificate-standing")).toHaveText(/challenge it for 25 more days/);
+  await expect(page.getByRole("link", { name: SEEDED_HASH })).toHaveAttribute("href", `/verify?hash=${SEEDED_HASH}`);
+  await expect(page.getByRole("link", { name: "#1", exact: true })).toHaveAttribute("href", "/bounties/1");
+  await expect(page.getByText("No one has challenged this certificate.")).toBeVisible();
+  await expect(page.getByText(/\/api\/badge\/a{64}\)\]\(.*\/certificates\/1\)/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Challenge this certificate" })).toHaveAttribute("href", "/challenges?cert=1");
+});
+
+test("certificate page flags an open challenge and a missing certificate", async ({ page }) => {
+  await page.route("**/api/v1/certificates/1", (route) => route.fulfill({ json: MOCK_CERT }));
+  await page.route("**/api/v1/challenges?**", (route) =>
+    route.fulfill({
+      json: {
+        challenges: [
+          {
+            challenge_id: 4,
+            cert_id: 1,
+            challenger: "GCHAL1111111111111111111111111111111111111111111111111111",
+            evidence_hash: "e".repeat(64),
+            evidence_uri: "ipfs://bafyevidence",
+            opened_at: MOCK_CERT.issued_at + 100,
+            status: "Open",
+            resolver: null,
+            resolved_at: 0,
+            bond_amount: 50_000_000,
+          },
+        ],
+        total: 1,
+        limit: 100,
+        offset: 0,
+      },
+    })
+  );
+  await page.goto("/certificates/1");
+  await expect(page.getByTestId("certificate-standing")).toHaveText(/Under challenge #4/);
+  await expect(page.getByText(/bond 5\.00 USDC/)).toBeVisible();
+
+  await page.goto("/certificates/abc");
+  await expect(page.getByRole("heading", { name: "Certificate not found" })).toBeVisible();
 });
