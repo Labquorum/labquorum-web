@@ -7,6 +7,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import type {
+  ActivityKind,
   Bounty,
   BountyDetail,
   BountyMetadata,
@@ -17,6 +18,7 @@ import type {
   DomainSteward,
   DomainSummary,
   LabQuorumConfig,
+  PaginatedActivity,
   PaginatedBounties,
   PaginatedCertificates,
   PaginatedChallenges,
@@ -279,6 +281,26 @@ export class LabQuorumClient {
     return this.fetchJSON<PaginatedReplicators>(
       `/api/v1/replicators/leaderboard${s ? `?${s}` : ""}`
     );
+  }
+
+  /** Protocol event timeline from the indexer, newest first. */
+  async listActivity(params?: {
+    bountyId?: number;
+    certId?: number;
+    actor?: string;
+    kind?: ActivityKind;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedActivity> {
+    const qs = new URLSearchParams();
+    if (params?.bountyId !== undefined) qs.set("bounty_id", String(params.bountyId));
+    if (params?.certId !== undefined) qs.set("cert_id", String(params.certId));
+    if (params?.actor) qs.set("actor", params.actor);
+    if (params?.kind) qs.set("kind", params.kind);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+    const s = qs.toString();
+    return this.fetchJSON<PaginatedActivity>(`/api/v1/activity${s ? `?${s}` : ""}`);
   }
 
   async listChallengesPage(params?: {

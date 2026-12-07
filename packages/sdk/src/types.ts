@@ -224,3 +224,52 @@ export interface PaginatedReplicators {
   limit: number;
   offset: number;
 }
+
+/** Contract event names the indexer records in the activity feed. */
+export type ActivityKind =
+  | "reviewer_registered"
+  | "reviewer_status_updated"
+  | "reviewer_affiliation_updated"
+  | "steward_updated"
+  | "bounty_created"
+  | "bounty_topped_up"
+  | "bounty_pool_topped_up"
+  | "bounty_deadline_extended"
+  | "bounty_cancelled"
+  | "bounty_claimed"
+  | "claim_slashed"
+  | "replication_submitted"
+  | "submission_rejected"
+  | "verdict_committed"
+  | "verdict_cast"
+  | "bounty_finalized"
+  | "bounty_expired"
+  | "certificate_minted"
+  | "certificate_disputed"
+  | "challenge_opened"
+  | "challenge_resolved";
+
+export interface ActivityEvent {
+  id: string;
+  ledger: number;
+  /** Ledger close time, Unix seconds. */
+  at: number;
+  kind: ActivityKind;
+  contract?: string;
+  bounty_id?: number;
+  cert_id?: number;
+  challenge_id?: number;
+  actor?: string;
+  domain?: string;
+  /** Amount in USDC stroops, when the event moves or locks funds. */
+  amount?: number;
+  /** Verdict, outcome, Upheld/Rejected, reopened, expired, active/inactive. */
+  detail?: string;
+}
+
+export interface PaginatedActivity {
+  events: ActivityEvent[];
+  total: number;
+  limit: number;
+  offset: number;
+}

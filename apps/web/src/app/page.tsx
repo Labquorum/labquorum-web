@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ActivityFeed } from "@/components/ActivityFeed";
 import { formatUSDC, type Bounty, type DomainSummary, type ProtocolStats } from "@labquorum/sdk";
 import { ArrowRight, CheckCircle2, Clock, Download, ExternalLink, FlaskConical } from "lucide-react";
 import { APP_CONFIG, DOMAINS, explorerContractUrl, getLabQuorumClient, shortAddr } from "@/lib/config";
@@ -430,6 +431,8 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      <ActivityFeed limit={8} />
     </div>
   );
 }

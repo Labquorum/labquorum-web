@@ -17,6 +17,7 @@ import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromText } from "@/lib/hash";
 import { useWallet } from "@/components/WalletContext";
 import { CopyButton } from "@/components/CopyButton";
+import { ActivityFeed } from "@/components/ActivityFeed";
 import { IpfsUploadWidget } from "@/components/IpfsUploadWidget";
 
 function randomSaltHex(): string {
@@ -743,6 +744,10 @@ export default function BountyDetailPage() {
           </div>
         )}
       </div>
+
+      {Number.isFinite(bountyId) && bountyId > 0 && (
+        <ActivityFeed query={{ bountyId }} limit={25} title="Bounty timeline" />
+      )}
     </div>
   );
 }

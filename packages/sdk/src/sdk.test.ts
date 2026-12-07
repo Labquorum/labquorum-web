@@ -533,3 +533,31 @@ test("getOpenChallengeId reads open challenges from the indexer", async () => {
   }
   assert.match(seen[0], /\/api\/v1\/challenges\?status=Open&cert_id=7&limit=1$/);
 });
+
+test("listActivity builds the activity query string", async () => {
+  const client = new LabQuorumClient({
+    rpcUrl: "https://soroban-testnet.example.invalid",
+    networkPassphrase: "Test SDF Network ; September 2015",
+    indexerUrl: "https://indexer.example.invalid",
+    contracts: { reviewerRegistryId: "", replicationRegistryId: "", bountyEscrowId: "", testFaucetId: "" },
+  });
+  const seen: string[] = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    seen.push(String(input));
+    const events = [{ id: "e1", ledger: 9, at: 1, kind: "bounty_created", bounty_id: 3, actor: "GS", amount: 10 }];
+    return new Response(JSON.stringify({ events, total: 1, limit: 5, offset: 0 }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }) as typeof fetch;
+  try {
+    const all = await client.listActivity();
+    assert.equal(all.events[0].kind, "bounty_created");
+    await client.listActivity({ bountyId: 3, actor: "GS", kind: "verdict_cast", limit: 5, offset: 10 });
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  assert.match(seen[0], /\/api\/v1\/activity$/);
+  assert.match(seen[1], /\/api\/v1\/activity\?bounty_id=3&actor=GS&kind=verdict_cast&limit=5&offset=10$/);
+});

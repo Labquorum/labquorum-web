@@ -81,6 +81,7 @@ const ruling = await client.buildResolveChallengeTx({
 | `GET` | `/api/v1/replicators/leaderboard` | Replicators ranked by undisputed certificates, then USDC earned (`domain`) |
 | `GET` | `/api/v1/replicators/{address}` | Replicator portfolio: outcome counts, disputes, earnings, certificates |
 | `GET` | `/api/v1/challenges` | List certificate challenges (`status`, `cert_id`, `challenger`, `limit`, `offset`) |
+| `GET` | `/api/v1/activity` | Protocol event timeline, newest first (`bounty_id`, `cert_id`, `actor`, `kind`, `limit`, `offset`) |
 | `GET` | `/api/v1/challenges/{id}` | Get one challenge with evidence hash/URI and resolution |
 | `GET` | `/api/v1/reviewers` | List accredited reviewers (`domain`, `active`) |
 | `GET` | `/api/v1/reviewers/leaderboard` | Ranked active reviewers by quorum agreements and agreement rate |
@@ -100,6 +101,28 @@ const ruling = await client.buildResolveChallengeTx({
   "active_reviewers": 3,
   "total_escrowed": 1200000000,
   "total_paid_out": 2400000000,
-  "last_ledger": 1045912
+  "last_ledger": 1045912,
+  "disputed_certificates": 0,
+  "total_challenges": 1,
+  "open_challenges": 0,
+  "upheld_challenges": 0,
+  "rejected_challenges": 1
 }
 ```
+
+### Activity feed
+
+Every contract event the indexer sees is also stored as a flat timeline entry. Use it for "recent activity" panels, per-bounty timelines or a profile's history:
+
+```ts
+const { events, total } = await client.listActivity({ bountyId: 1, limit: 25 });
+for (const e of events) {
+  // e.kind: "bounty_created" | "bounty_claimed" | "verdict_cast" | "certificate_minted" | "challenge_opened" | ...
+  console.log(new Date(e.at * 1000).toISOString(), e.kind, e.actor, e.amount, e.detail);
+}
+
+// Is this certificate currently being contested?
+const openChallengeId = await client.getOpenChallengeId(1); // number | null
+```
+
+`at` is the ledger close time. `amount` is in USDC stroops. `detail` holds the verdict or outcome, `Upheld`/`Rejected` for resolved challenges, and `reopened`/`expired` where relevant.

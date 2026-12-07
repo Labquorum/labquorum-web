@@ -43,7 +43,23 @@ const MOCK_CERT = {
   disputed: false,
 };
 
+const MOCK_ACTIVITY = [
+  { id: "e3", ledger: 300, at: 1_796_558_503, kind: "certificate_minted", bounty_id: 1, cert_id: 1, actor: MOCK_CERT.replicator, domain: "CS_SYS", detail: "Reproduced" },
+  { id: "e2", ledger: 290, at: 1_796_550_000, kind: "verdict_cast", bounty_id: 1, actor: "GREV1111111111111111111111111111111111111111111111111111111", domain: "CS_SYS", detail: "Reproduced" },
+  { id: "e1", ledger: 200, at: 1_796_500_000, kind: "bounty_created", bounty_id: 1, actor: MOCK_BOUNTY.sponsor, domain: "CS_SYS", amount: 1_000_000_000 },
+];
+
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/activity**", (route) => {
+    const url = new URL(route.request().url());
+    const actor = url.searchParams.get("actor");
+    const events = actor ? MOCK_ACTIVITY.filter((e) => e.actor === actor) : MOCK_ACTIVITY;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ events, total: events.length, limit: 20, offset: 0 }),
+    });
+  });
   await page.route("**/api/v1/stats", (route) =>
     route.fulfill({
       status: 200,
@@ -302,4 +318,17 @@ test("replicator portfolio renders stats and certificates", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Replication Portfolio" })).toBeVisible();
   await expect(page.getByText("100.00")).toBeVisible();
   await expect(page.getByText("Certificate #1 · Reproduced")).toBeVisible();
+});
+
+test("activity feed renders on home and as the bounty timeline", async ({ page }) => {
+  await page.goto("/");
+  const feed = page.getByTestId("activity-feed");
+  await expect(feed.getByText("Recent activity")).toBeVisible();
+  await expect(feed.getByText(/posted bounty #1 with a \$100(\.00)? reward/)).toBeVisible();
+  await expect(feed.getByRole("link", { name: /voted Reproduced on bounty #1/ })).toHaveAttribute("href", "/bounties/1");
+
+  await page.goto("/bounties/1");
+  const timeline = page.getByTestId("activity-feed");
+  await expect(timeline.getByText("Bounty timeline")).toBeVisible();
+  await expect(timeline.getByText(/Certificate #1 issued to/)).toBeVisible();
 });

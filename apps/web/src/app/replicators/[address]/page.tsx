@@ -8,6 +8,7 @@ import { Download, ExternalLink, Gavel, GraduationCap } from "lucide-react";
 import { explorerContractUrl, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { downloadTextFile } from "@/lib/download";
 import { CopyButton } from "@/components/CopyButton";
+import { ActivityFeed } from "@/components/ActivityFeed";
 
 function fmtDate(unix: number) {
   return unix ? new Date(unix * 1000).toLocaleDateString() : "—";
@@ -132,6 +133,8 @@ export default function ReplicatorPortfolioPage() {
           </p>
         </>
       )}
+
+      <ActivityFeed query={{ actor: address }} limit={15} title="Activity by this address" />
     </div>
   );
 }
