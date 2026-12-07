@@ -307,6 +307,20 @@ export class LabQuorumClient {
     return data.challenges;
   }
 
+  /**
+   * Returns the id of the open challenge against a certificate, or null when none is open.
+   * Asks the indexer first and falls back to the replication registry over RPC.
+   */
+  async getOpenChallengeId(certId: number): Promise<number | null> {
+    try {
+      const page = await this.listChallengesPage({ certId, status: "Open", limit: 1 });
+      return page.challenges.length > 0 ? page.challenges[0].challenge_id : null;
+    } catch (err) {
+      if (!this.config.contracts.replicationRegistryId) throw err;
+      return this.getOpenChallengeIdFromRpc(certId);
+    }
+  }
+
   async getChallenge(challengeId: number): Promise<CertificateChallenge> {
     return this.fetchJSON<CertificateChallenge>(`/api/v1/challenges/${challengeId}`);
   }

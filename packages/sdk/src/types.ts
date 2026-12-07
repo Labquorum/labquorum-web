@@ -128,6 +128,12 @@ export interface ProtocolStats {
   total_escrowed: number;
   total_paid_out: number;
   last_ledger: number;
+  /** Certificate challenge counters (indexer v0.6+; absent on older indexers). */
+  disputed_certificates?: number;
+  total_challenges?: number;
+  open_challenges?: number;
+  upheld_challenges?: number;
+  rejected_challenges?: number;
 }
 
 export interface ReviewerStats {

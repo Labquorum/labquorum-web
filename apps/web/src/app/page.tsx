@@ -178,6 +178,17 @@ export default function HomePage() {
                 {stats ? stats.active_reviewers : "—"}
               </div>
             </div>
+            {stats && stats.total_challenges !== undefined && (
+              <Link
+                href="/challenges"
+                className="col-span-2 rounded-lg border border-[#dfdcd3] bg-[#f8f7f3] px-4 py-2 text-xs text-[#525b6c] hover:border-[#1e40af]"
+              >
+                <span className="font-mono font-semibold text-[#14181f]">{stats.open_challenges ?? 0}</span> open
+                challenges ·{" "}
+                <span className="font-mono font-semibold text-[#14181f]">{stats.disputed_certificates ?? 0}</span>{" "}
+                disputed certificates
+              </Link>
+            )}
           </div>
         </div>
       </section>

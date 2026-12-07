@@ -504,3 +504,32 @@ test("replicator profile and leaderboard hit indexer endpoints", async () => {
   assert.match(seen[0], /\/api\/v1\/replicators\/GALICE$/);
   assert.match(seen[1], /\/api\/v1\/replicators\/leaderboard\?domain=CS_SYS&limit=5$/);
 });
+
+test("getOpenChallengeId reads open challenges from the indexer", async () => {
+  const client = new LabQuorumClient({
+    rpcUrl: "https://soroban-testnet.example.invalid",
+    networkPassphrase: "Test SDF Network ; September 2015",
+    indexerUrl: "https://indexer.example.invalid",
+    contracts: { reviewerRegistryId: "", replicationRegistryId: "", bountyEscrowId: "", testFaucetId: "" },
+  });
+  const seen: string[] = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    seen.push(url);
+    const challenges = url.includes("cert_id=7")
+      ? [{ challenge_id: 4, cert_id: 7, challenger: "GA", evidence_hash: "", evidence_uri: "ipfs://x", opened_at: 1, status: "Open", resolver: null, resolved_at: 0 }]
+      : [];
+    return new Response(JSON.stringify({ challenges, total: challenges.length, limit: 1, offset: 0 }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }) as typeof fetch;
+  try {
+    assert.equal(await client.getOpenChallengeId(7), 4);
+    assert.equal(await client.getOpenChallengeId(8), null);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  assert.match(seen[0], /\/api\/v1\/challenges\?status=Open&cert_id=7&limit=1$/);
+});

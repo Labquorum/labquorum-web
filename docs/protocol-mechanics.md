@@ -54,4 +54,6 @@ A quorum can still be wrong — a reviewer may have missed a fabricated log, or 
    - **Upheld** → the certificate is permanently flagged `disputed: true` and emits `certificate_disputed`. Verifiers, badges and exports surface the flag.
    - **Rejected** → the certificate is unchanged and can be challenged again while its window is open.
 
+While a challenge is open, the Verify page and the embeddable badge (`/api/badge/<artifact-hash>`) show the certificate as **Under challenge (#id)** instead of its outcome, so readers know the result is being contested. `GET /api/v1/stats` and `/metrics` report open, upheld and rejected challenge counts plus the number of disputed certificates.
+
 Challenges never move funds, so they cannot claw back rewards already paid. The flag is a public credibility signal that downstream verifiers (journals, course portals, hiring committees) can filter on via `GET /api/v1/certificates?disputed=false`.

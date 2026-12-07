@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   formatCertificatesBibtex,
   formatCertificatesCsv,
@@ -18,9 +18,35 @@ export default function VerifyArtifactPage() {
   const [domainFilter, setDomainFilter] = useState("");
   const [outcomeFilter, setOutcomeFilter] = useState("");
   const [disputedFilter, setDisputedFilter] = useState("");
+  const [openChallenges, setOpenChallenges] = useState<Record<number, number>>({});
   const [certs, setCerts] = useState<Certificate[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Look up open challenges for the undisputed certificates on screen.
+  useEffect(() => {
+    if (!certs || certs.length === 0) {
+      setOpenChallenges({});
+      return;
+    }
+    let active = true;
+    const client = getLabQuorumClient();
+    const candidates = certs.filter((c) => !c.disputed).slice(0, 25);
+    Promise.all(
+      candidates.map(async (c) => {
+        const id = await client.getOpenChallengeId(c.cert_id).catch(() => null);
+        return [c.cert_id, id] as const;
+      })
+    ).then((pairs) => {
+      if (!active) return;
+      const next: Record<number, number> = {};
+      for (const [certId, id] of pairs) if (id !== null) next[certId] = id;
+      setOpenChallenges(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, [certs]);
 
   async function browseCertificates(
     domain = domainFilter,
@@ -226,6 +252,11 @@ export default function VerifyArtifactPage() {
                       Disputed
                     </span>
                   )}
+                  {!c.disputed && openChallenges[c.cert_id] !== undefined && (
+                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-800">
+                      Under challenge #{openChallenges[c.cert_id]}
+                    </span>
+                  )}
                 </span>
                 <span className="text-xs font-mono px-2 py-0.5 rounded bg-stone-100">
                   {c.domain} · {c.quorum_votes} votes
@@ -251,7 +282,8 @@ export default function VerifyArtifactPage() {
                 href={`/challenges?cert=${c.cert_id}`}
                 className="inline-flex items-center gap-1 text-xs text-[#1e40af] hover:underline"
               >
-                <Gavel className="h-3 w-3" /> {c.disputed ? "View challenges" : "Challenge this certificate"}
+                <Gavel className="h-3 w-3" />{" "}
+                {c.disputed || openChallenges[c.cert_id] !== undefined ? "View challenges" : "Challenge this certificate"}
               </Link>
             </div>
           ))}
