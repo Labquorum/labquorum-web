@@ -13,7 +13,11 @@ User Browser (Next.js + Freighter)
 ## TypeScript SDK (`@labquorum/sdk`)
 
 ```ts
-import { LabQuorumClient, parseUSDCToStroops } from "@labquorum/sdk";
+import {
+  LabQuorumClient,
+  computeVerdictCommitmentHex,
+  parseUSDCToStroops,
+} from "@labquorum/sdk";
 
 const client = new LabQuorumClient({
   rpcUrl: "https://soroban-testnet.stellar.org",
@@ -27,8 +31,16 @@ const client = new LabQuorumClient({
   },
 });
 
-const bounties = await client.listBounties({ status: "Open", domain: "CS_SYS" });
-const tx = await client.buildClaimBountyTx("GCLAIMANT...", bounties[0].id);
+const page = await client.searchBountiesPage("raft", { domain: "CS_SYS", limit: 12 });
+const tx = await client.buildClaimBountyTx("GCLAIMANT...", page.bounties[0].id);
+
+// Two-phase blinded commit-reveal verdict
+const commitmentHex = await computeVerdictCommitmentHex("Reproduced", notesHashHex, saltHex);
+const commitTx = await client.buildCommitVerdictTx({
+  reviewer: "GREVIEWER...",
+  bountyId: 1,
+  commitmentHex,
+});
 ```
 
 ## Indexer REST API (`labquorum-indexer`)
@@ -36,14 +48,24 @@ const tx = await client.buildClaimBountyTx("GCLAIMANT...", bounties[0].id);
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Service status, last indexed ledger, contract IDs |
+| `GET` | `/metrics` | Prometheus metrics for sync lag, errors, and escrow totals |
+| `GET` | `/openapi.yaml` | OpenAPI 3.1 YAML specification |
+| `GET` | `/docs` | Interactive Scalar OpenAPI documentation explorer |
 | `GET` | `/api/v1/stats` | Protocol totals (`total_bounties`, `total_certificates`, `total_escrowed`) |
 | `GET` | `/api/v1/bounties` | Filterable by `status`, `domain`, `sponsor`, `claimant`, `limit`, `offset` |
-| `GET` | `/api/v1/bounties/{id}` | Bounty state, votes, linked certificate, and rubric metadata |
+| `GET` | `/api/v1/bounties/search` | Search title, SHA-256, domain, DOI, and summary |
+| `GET` | `/api/v1/bounties/export.csv` | Export filtered bounty ledger as RFC-4180 CSV |
+| `GET` | `/api/v1/bounties/{id}` | Bounty state, votes, pending commitments, certificate, and metadata |
 | `POST` | `/api/v1/bounties/metadata` | Store DOI, repo URL, summary, and reproduction steps |
-| `GET` | `/api/v1/certificates` | List all minted certificates (`limit`, `offset`) |
+| `GET` | `/api/v1/certificates` | List minted certificates (`artifact_hash`, `domain`, `limit`, `offset`) |
 | `GET` | `/api/v1/certificates/feed.json` | JSON Feed 1.1 of latest 50 minted replication certificates |
+| `GET` | `/api/v1/certificates/feed.xml` | Atom 1.0 XML feed of latest 50 minted replication certificates |
+| `GET` | `/api/v1/certificates/{id}` | Get single replication certificate by ID |
 | `GET` | `/api/v1/certificates/by-artifact/{hash}` | Look up replication certificates by SHA-256 |
-| `GET` | `/api/v1/reviewers` | List accredited reviewers |
+| `GET` | `/api/v1/reviewers` | List accredited reviewers (`domain`, `active`) |
+| `GET` | `/api/v1/reviewers/{address}` | Get reviewer profile by Stellar address |
+| `GET` | `/api/v1/reviewers/{address}/stats` | Reviewer agreement rate and recent verdict projections |
+| `GET` | `/api/v1/stewards` | List active delegated institutional domain stewards |
 | `POST` | `/api/v1/verify-artifact` | Hash uploaded content and check matching certificates |
 
 ### Sample Response (`GET /api/v1/stats`)

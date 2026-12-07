@@ -1,0 +1,33 @@
+import fs from "node:fs";
+import { defineConfig } from "@playwright/test";
+
+function resolveLocalChromium(): string | undefined {
+  if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
+    return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  }
+  for (const candidate of ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"]) {
+    if (fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+const executablePath = resolveLocalChromium();
+
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 30_000,
+  retries: process.env.CI ? 1 : 0,
+  use: {
+    baseURL: "http://127.0.0.1:3100",
+    headless: true,
+    launchOptions: executablePath ? { executablePath } : undefined,
+  },
+  webServer: {
+    command: "pnpm start --port 3100",
+    url: "http://127.0.0.1:3100",
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+  },
+});

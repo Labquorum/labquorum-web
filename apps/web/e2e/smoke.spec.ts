@@ -1,0 +1,198 @@
+import { expect, test } from "@playwright/test";
+
+const SEEDED_HASH = "a".repeat(64);
+
+const MOCK_BOUNTY = {
+  id: 1,
+  sponsor: "GSPONSOR1111111111111111111111111111111111111111111111111",
+  title: "TLA+ Raft Safety Specification",
+  artifact_hash: SEEDED_HASH,
+  rubric_uri: "ipfs://bafybeirubric1",
+  domain: "CS_SYS",
+  reward_amount: 1_000_000_000,
+  reviewer_pool: 200_000_000,
+  required_quorum: 2,
+  claim_deadline: 1_800_000_000,
+  status: "Finalized",
+  claimant: "GREP11111111111111111111111111111111111111111111111111111",
+  claim_bond_held: 0,
+  claim_expires_at: 0,
+  report_hash: "b".repeat(64),
+  report_uri: "ipfs://bafybeireport1",
+  review_expires_at: 0,
+  reproduced_votes: 2,
+  failed_votes: 0,
+  inconclusive_votes: 0,
+  final_outcome: "Reproduced",
+  certificate_id: 1,
+  created_at: 1_796_500_000,
+};
+
+const MOCK_CERT = {
+  cert_id: 1,
+  bounty_id: 1,
+  artifact_hash: SEEDED_HASH,
+  target_uri: "ipfs://bafybeirubric1",
+  report_hash: "b".repeat(64),
+  report_uri: "ipfs://bafybeireport1",
+  domain: "CS_SYS",
+  replicator: "GREP11111111111111111111111111111111111111111111111111111",
+  outcome: "Reproduced",
+  quorum_votes: 2,
+  issued_at: 1_796_558_503,
+  disputed: false,
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/stats", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        total_bounties: 2,
+        open_bounties: 1,
+        finalized_bounties: 1,
+        total_certificates: 1,
+        active_reviewers: 2,
+        total_escrowed: 500_000_000,
+        total_paid_out: 1_200_000_000,
+        last_ledger: 123456,
+      }),
+    })
+  );
+
+  await page.route("**/api/v1/bounties?**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        bounties: [MOCK_BOUNTY],
+        total: 1,
+        limit: 12,
+        offset: 0,
+      }),
+    })
+  );
+
+  await page.route(`**/api/v1/certificates/by-artifact/${SEEDED_HASH}`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        artifact_hash: SEEDED_HASH,
+        certificates: [MOCK_CERT],
+      }),
+    })
+  );
+
+  await page.route("**/api/v1/bounties/1", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        bounty: { ...MOCK_BOUNTY, status: "Submitted", review_expires_at: 1_900_000_000 },
+        votes: [],
+        commitments: [],
+        pending_commitments: 0,
+      }),
+    })
+  );
+
+  await page.route("**/api/v1/stewards", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        stewards: [
+          {
+            domain: "CS_SYS",
+            steward: "GSTEWARD111111111111111111111111111111111111111111111111",
+            updated_at: 1_796_500_000,
+          },
+        ],
+      }),
+    })
+  );
+
+  await page.route("**/api/v1/reviewers**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        reviewers: [
+          {
+            address: "GREV1111111111111111111111111111111111111111111111111111",
+            domain: "CS_SYS",
+            affiliation_hash: "c".repeat(64),
+            active: true,
+            verdicts_submitted: 4,
+            quorum_agreements: 4,
+            registered_at: 1_796_400_000,
+          },
+        ],
+      }),
+    })
+  );
+});
+
+test("home page renders protocol stats and bounty feed", async ({ page }) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: /Fund reproducible science/i })
+  ).toBeVisible();
+  await expect(page.getByText("TLA+ Raft Safety Specification")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Export CSV/i })).toBeVisible();
+});
+
+test("create bounty page derives client-side SHA-256 digest", async ({ page }) => {
+  await page.goto("/bounties/create");
+  await expect(
+    page.getByRole("heading", { name: /Fund a Replication Bounty/i })
+  ).toBeVisible();
+
+  await page
+    .getByPlaceholder("https://github.com/...", { exact: true })
+    .fill("https://github.com/Labquorum/labquorum-contracts");
+  await page.getByRole("button", { name: "Derive from URL/DOI" }).click();
+
+  const shaInput = page.getByPlaceholder("64-character SHA-256 digest of tarball, dataset, or commit");
+  await expect(shaInput).toHaveValue(/^[0-9a-f]{64}$/);
+});
+
+test("verify page looks up seeded Certificate #1", async ({ page }) => {
+  await page.goto("/verify");
+  await expect(
+    page.getByRole("heading", { name: /Verify Artifact Reproducibility/i })
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Try seeded Testnet Certificate #1" }).click();
+  await expect(page.getByText(/Certificate #1 · Reproduced/i)).toBeVisible();
+  await expect(page.getByText(/CS_SYS · 2 votes/i)).toBeVisible();
+});
+
+test("badge SVG API returns 200 with image/svg+xml content-type", async ({ request }) => {
+  const res = await request.get(`/api/badge/${SEEDED_HASH}`);
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("image/svg+xml");
+  const body = await res.text();
+  expect(body).toContain("<svg");
+  expect(body).toContain("LabQuorum");
+});
+
+test("bounty detail renders blinded commit-reveal verdict mode", async ({ page }) => {
+  await page.goto("/bounties/1");
+  await expect(page.getByText("TLA+ Raft Safety Specification")).toBeVisible();
+  await page.getByRole("button", { name: /Blinded Commit-Reveal/i }).click();
+  await expect(page.getByText(/Computed SHA-256 Commitment:/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: /1\. Commit Blinded Verdict/i })).toBeVisible();
+});
+
+test("stewards and faucet pages render indexed governance and setup panels", async ({ page }) => {
+  await page.goto("/steward");
+  await expect(page.getByRole("heading", { name: /Institutional Domain Stewards/i })).toBeVisible();
+  await expect(page.getByText(/Indexed Reviewer Directory \(1\)/i)).toBeVisible();
+
+  await page.goto("/faucet");
+  await expect(page.getByRole("heading", { name: /Testnet Wallet & Faucet Setup/i })).toBeVisible();
+  await expect(page.getByText(/Coordinator Workshop Batch Airdrop/i)).toBeVisible();
+});

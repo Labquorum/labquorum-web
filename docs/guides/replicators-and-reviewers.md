@@ -13,8 +13,12 @@
 
 1. Only addresses registered in `reviewer_registry` for the matching domain (or `ALL`) can vote.
 2. Conflict-of-interest checks prevent the sponsor or claimant from voting on their own bounty.
-3. Open a `Submitted` bounty, run or audit the replicator's evidence against the rubric, and submit `cast_verdict`:
+3. Open a `Submitted` bounty, run or audit the replicator's evidence against the rubric, and submit a verdict (`cast_verdict` directly or **Blinded Commit-Reveal**):
    - **`Reproduced`**: The artifact runs and matches the stated scientific/curriculum claims.
    - **`FailedToReproduce`**: The replicator followed the rubric rigorously and demonstrated a genuine non-reproduction.
    - **`Inconclusive`**: The submission is incomplete, untested, or spam.
-4. Reviewers in the winning quorum split `reviewer_pool` equally.
+4. **Blinded Commit-Reveal Mode (Anti-Herding)**:
+   - Switch the reviewer voting card on `/bounties/[id]` to **Blinded Commit-Reveal**.
+   - Generate or import a 32-byte secret salt and download the `.json` salt backup before signing `1. Commit Blinded Verdict` (`commit_verdict`).
+   - Once fellow reviewers commit, sign `2. Reveal & Settle` (`reveal_verdict`) with your original verdict, notes, and salt to verify the `sha256(outcome_tag || notes_hash || salt)` commitment on-chain.
+5. Reviewers in the winning quorum split `reviewer_pool` equally, and their agreement statistics appear on `/dashboard` and `/steward`.

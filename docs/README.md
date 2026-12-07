@@ -18,11 +18,35 @@ Universities, research labs, and open-courseware maintainers lock USDC rewards o
 4. **Reviewer Quorum**: Accredited reviewers in that domain inspect the submission and cast signed verdicts (`Reproduced`, `FailedToReproduce`, or `Inconclusive`).
 5. **Atomic Settlement & Certificate**: As soon as `k` reviewers agree on `Reproduced` or `FailedToReproduce`, `BountyEscrow` pays the replicator, splits the reviewer fee across concurring voters, returns the bond, and mints a `ReplicationCertificate` on `ReplicationRegistry`.
 
+## Testnet Walkthrough
+
+Follow these three steps on Stellar Testnet to mint test tokens, sponsor a replication bounty, and inspect a minted certificate.
+
+### 1. Fund Testnet XLM & Mint Test USDC (`/faucet`)
+
+Connect Freighter on **Stellar Testnet**, fund 10,000 Testnet XLM via Friendbot, and click **2. Mint 100 Test USDC** (24h cooldown). Workshop coordinators can also batch-mint up to 50 cohort wallets in a single transaction.
+
+![LabQuorum Testnet Faucet Walkthrough](assets/faucet-walkthrough.png)
+
+### 2. Hash an Artifact & Sponsor a Bounty (`/bounties/create`)
+
+Select an academic domain (`CS_SYS`, `STEM`, `BIOMED`, `ECON`, `OER`), compute the 64-character SHA-256 commitment from a local tarball, repository URL, or Pinata IPFS archive, and lock `reward_amount + reviewer_pool` USDC into `BountyEscrow`.
+
+![LabQuorum Create Bounty Walkthrough](assets/create-bounty-walkthrough.png)
+
+### 3. Verify Replication Certificates & Embed README Badges (`/verify`)
+
+Verify any dataset or code archive by SHA-256, export RFC-4180 CSV or BibTeX citations, browse certificates by domain, or embed a live SVG verification badge (`/api/badge/<sha256>`) directly in your repository README.
+
+![LabQuorum Verify Certificate Walkthrough](assets/verify-certificate-walkthrough.png)
+
 ## Testnet Quickstart & Developer FAQ
 
 - **How do I get Testnet XLM and LabQuorum USDC?**
   Open `/faucet`, connect Freighter on Stellar Testnet, fund 10,000 Testnet XLM via Friendbot, and click **Mint 100 Test USDC** (24-hour per-wallet cooldown). Cohort workshops can also batch-mint via `TestFaucetToken.batch_mint`.
 - **How are academic reviewers accredited without a central bottleneck?**
-  Protocol governance can delegate per-domain `DomainSteward` addresses (`CS_SYS`, `STEM`, `BIOMED`, `ECON`, `OER`) via `/steward`. Any active steward can directly accredit reviewers within their domain using `register_reviewer_by_steward`.
+  Protocol governance can delegate per-domain `DomainSteward` addresses (`CS_SYS`, `STEM`, `BIOMED`, `ECON`, `OER`) via `/steward`. Any active steward can directly accredit reviewers within their domain using `register_reviewer_by_steward` and inspect reviewer agreement stats.
+- **How does Blinded Commit-Reveal prevent reviewer herding?**
+  On `/bounties/[id]`, reviewers can switch to **Blinded Commit-Reveal**, generate a 32-byte random salt (with downloadable JSON backup), commit `sha256(outcome_tag || notes_hash || salt)` on-chain via `commit_verdict`, and later reveal via `reveal_verdict` once peer reviewers have committed.
 - **Where are the machine-readable feeds and OpenAPI docs?**
-  The Go indexer exposes `/api/v1/certificates/feed.xml` (Atom 1.0), `/api/v1/certificates/feed.json` (JSON Feed 1.1), `/openapi.yaml` (OpenAPI 3.1), `/docs` (interactive Scalar explorer), and `/metrics` (Prometheus gauges and counters).
+  The Go indexer exposes `/api/v1/certificates/feed.xml` (Atom 1.0), `/api/v1/certificates/feed.json` (JSON Feed 1.1), `/api/v1/bounties/export.csv` (RFC-4180 grant audit CSV), `/openapi.yaml` (OpenAPI 3.1), `/docs` (interactive Scalar explorer), and `/metrics` (Prometheus gauges and counters).
