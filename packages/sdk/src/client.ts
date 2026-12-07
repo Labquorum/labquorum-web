@@ -12,11 +12,14 @@ import type {
   BountyMetadata,
   BountyStatus,
   Certificate,
+  CertificateChallenge,
+  ChallengeStatus,
   DomainSteward,
   DomainSummary,
   LabQuorumConfig,
   PaginatedBounties,
   PaginatedCertificates,
+  PaginatedChallenges,
   PaginatedReviewerLeaderboard,
   ProtocolStats,
   Reviewer,
@@ -28,6 +31,7 @@ import {
   decodeScVal,
   normalizeBountyFromRpc,
   normalizeCertFromRpc,
+  normalizeChallengeFromRpc,
   normalizeReviewerFromRpc,
   normalizeVoteFromRpc,
   scAddress,
@@ -254,6 +258,36 @@ export class LabQuorumClient {
     return this.fetchJSON<Certificate>(`/api/v1/certificates/${certId}`);
   }
 
+  async listChallengesPage(params?: {
+    status?: ChallengeStatus;
+    certId?: number;
+    challenger?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedChallenges> {
+    const qs = new URLSearchParams();
+    if (params?.status) qs.set("status", params.status);
+    if (params?.certId !== undefined) qs.set("cert_id", String(params.certId));
+    if (params?.challenger) qs.set("challenger", params.challenger);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+    const s = qs.toString();
+    return this.fetchJSON<PaginatedChallenges>(`/api/v1/challenges${s ? `?${s}` : ""}`);
+  }
+
+  async listChallenges(params?: {
+    status?: ChallengeStatus;
+    certId?: number;
+    challenger?: string;
+  }): Promise<CertificateChallenge[]> {
+    const data = await this.listChallengesPage({ ...params, limit: 100 });
+    return data.challenges;
+  }
+
+  async getChallenge(challengeId: number): Promise<CertificateChallenge> {
+    return this.fetchJSON<CertificateChallenge>(`/api/v1/challenges/${challengeId}`);
+  }
+
   async getReviewer(address: string): Promise<Reviewer> {
     return this.fetchJSON<Reviewer>(
       `/api/v1/reviewers/${encodeURIComponent(address)}`
@@ -449,6 +483,35 @@ export class LabQuorumClient {
       ids.map((id) => this.getCertificateFromRpc(Number(id)))
     );
     return certs.filter((c): c is Certificate => c !== null);
+  }
+
+  async getChallengeFromRpc(challengeId: number): Promise<CertificateChallenge | null> {
+    const raw = await this.readContract<Record<string, unknown> | null>(
+      this.config.contracts.replicationRegistryId,
+      "get_challenge",
+      [scU64(challengeId)]
+    );
+    return raw ? normalizeChallengeFromRpc(raw) : null;
+  }
+
+  async getCertChallengesFromRpc(certId: number): Promise<CertificateChallenge[]> {
+    const ids = await this.readContract<(bigint | number)[]>(
+      this.config.contracts.replicationRegistryId,
+      "get_cert_challenges",
+      [scU64(certId)]
+    );
+    if (!Array.isArray(ids) || ids.length === 0) return [];
+    const items = await Promise.all(ids.map((id) => this.getChallengeFromRpc(Number(id))));
+    return items.filter((c): c is CertificateChallenge => c !== null).reverse();
+  }
+
+  async getOpenChallengeIdFromRpc(certId: number): Promise<number | null> {
+    const raw = await this.readContract<bigint | number | null>(
+      this.config.contracts.replicationRegistryId,
+      "get_open_challenge",
+      [scU64(certId)]
+    );
+    return raw === null || raw === undefined ? null : Number(raw);
   }
 
   async getReviewerFromRpc(address: string): Promise<Reviewer | null> {
@@ -733,6 +796,40 @@ export class LabQuorumClient {
       this.config.contracts.reviewerRegistryId,
       "set_domain_steward",
       [scSymbol(input.domain), scOptionAddress(input.steward)]
+    );
+  }
+
+  /** Opens a public challenge on a certificate (anyone but its replicator, within 30 days). */
+  async buildOpenChallengeTx(input: {
+    challenger: string;
+    certId: number;
+    evidenceHashHex: string;
+    evidenceUri: string;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.challenger,
+      this.config.contracts.replicationRegistryId,
+      "open_challenge",
+      [
+        scAddress(input.challenger),
+        scU64(input.certId),
+        scBytes32(input.evidenceHashHex),
+        scString(input.evidenceUri),
+      ]
+    );
+  }
+
+  /** Resolves an open challenge as protocol admin or the certificate domain's steward. */
+  async buildResolveChallengeTx(input: {
+    resolver: string;
+    challengeId: number;
+    upheld: boolean;
+  }): Promise<Transaction> {
+    return this.buildContractTx(
+      input.resolver,
+      this.config.contracts.replicationRegistryId,
+      "resolve_challenge",
+      [scAddress(input.resolver), scU64(input.challengeId), scBool(input.upheld)]
     );
   }
 

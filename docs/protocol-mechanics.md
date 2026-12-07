@@ -44,3 +44,14 @@ Assume protocol parameters are `min_bond_bps = 1000` (10%), `min_bond_amount = 5
 Negative replications are among the most valuable outputs in science. When a replicator follows the rubric faithfully and proves with evidence that a published lab or paper cannot be reproduced, `FailedToReproduce` reaches quorum, pays the replicator, and publicly records a `FailedToReproduce` certificate under that artifact's SHA-256 hash.
 
 By contrast, incomplete, dishonest, or un-run submissions receive `Inconclusive` votes. When `Inconclusive` reaches quorum, the claimant's 10.00 USDC bond is slashed and split among concurring reviewers, while the sponsor's 120.00 USDC remains in escrow and the bounty reopens.
+
+## Public Certificate Challenges
+
+A quorum can still be wrong — a reviewer may have missed a fabricated log, or a later finding may undercut the replication. Any address **other than the certificate's replicator** can contest a certificate on `replication_registry` within **30 days** of issuance:
+
+1. **Open** — `open_challenge` records the challenger, a SHA-256 of the evidence (rebuttal, re-run logs, notebook diff) and a public evidence URI. Only one challenge per certificate can be open at a time.
+2. **Resolve** — the protocol admin, or the steward that `reviewer_registry` lists for the certificate's domain, calls `resolve_challenge`:
+   - **Upheld** → the certificate is permanently flagged `disputed: true` and emits `certificate_disputed`. Verifiers, badges and exports surface the flag.
+   - **Rejected** → the certificate is unchanged and can be challenged again while its window is open.
+
+Challenges never move funds, so they cannot claw back rewards already paid. The flag is a public credibility signal that downstream verifiers (journals, course portals, hiring committees) can filter on via `GET /api/v1/certificates?disputed=false`.

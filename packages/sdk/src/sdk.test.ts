@@ -13,6 +13,7 @@ import {
   hexToBytes32,
   normalizeBountyFromRpc,
   normalizeCertFromRpc,
+  normalizeChallengeFromRpc,
   normalizeReviewerFromRpc,
   normalizeVoteFromRpc,
   parseUSDCToStroops,
@@ -391,4 +392,87 @@ test("uploadFileToPinata computes local SHA-256 and handles Pinata responses", a
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test("certificate challenges: normalizer, indexer queries and tx builders", async () => {
+  const evidence = "e".repeat(64);
+  const normalized = normalizeChallengeFromRpc({
+    challenge_id: 3n,
+    cert_id: 1n,
+    challenger: "GC4LU2Q42A2QC4ZXX4VDXXZFJ2XWMKXHAAOR5W6OUACTXKZCDX6AHAZE",
+    evidence_hash: Buffer.from(evidence, "hex"),
+    evidence_uri: "ipfs://bafyevidence",
+    opened_at: 1_796_634_904n,
+    status: ["Upheld"],
+    resolver: "GDSXVE5PUV2OU3D2AFG5WHHRVA354RAEGUGIMHNK57UOMOXQA5ATDJQN",
+    resolved_at: 1_796_700_000n,
+  });
+  assert.equal(normalized.challenge_id, 3);
+  assert.equal(normalized.evidence_hash, evidence);
+  assert.equal(normalized.status, "Upheld");
+  assert.equal(normalized.resolver, "GDSXVE5PUV2OU3D2AFG5WHHRVA354RAEGUGIMHNK57UOMOXQA5ATDJQN");
+  assert.equal(normalizeChallengeFromRpc({ status: ["Open"], resolver: null }).resolver, null);
+
+  const client = new LabQuorumClient({
+    rpcUrl: "https://soroban-testnet.example.invalid",
+    networkPassphrase: "Test SDF Network ; September 2015",
+    indexerUrl: "https://indexer.example.invalid/",
+    contracts: {
+      reviewerRegistryId: "CCMLTSBQC7VM5HSCSBBWTXAKGTW6O4PVYLIZCUTOQF3QF2C32PRTG2OY",
+      replicationRegistryId: "CBU7WG3JMWI2FZCAMULLCVINWCKJC2KV4ANKNFY3MPVRFJZTPABNJXRR",
+      bountyEscrowId: "CC6NKALATRV6SQKC57JPBLIH2OZSY6YZ63X3BJJWPNVJCXE27FQJ3R3S",
+      testFaucetId: "CCNQRNGWP7H3KSYOLVPEMOITD6BAC3SKVGJWF3UVW4RLL5WPSZ7Q2W3X",
+    },
+  });
+
+  const seenUrls: string[] = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    seenUrls.push(url);
+    const body = url.includes("/api/v1/challenges/7")
+      ? { ...normalized, challenge_id: 7 }
+      : { challenges: [normalized], total: 1, limit: 100, offset: 0 };
+    return new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  }) as typeof fetch;
+
+  const calls: { method: string; source: string; args: unknown[] }[] = [];
+  (client as unknown as { buildContractTx: unknown }).buildContractTx = async (
+    source: string,
+    contractId: string,
+    method: string,
+    args: Parameters<typeof decodeScVal>[0][]
+  ) => {
+    assert.equal(contractId, client.config.contracts.replicationRegistryId);
+    calls.push({ method, source, args: args.map((a) => decodeScVal(a)) });
+    return {} as never;
+  };
+
+  try {
+    const list = await client.listChallenges({ status: "Open", certId: 1 });
+    assert.equal(list.length, 1);
+    assert.match(seenUrls[0], /\/api\/v1\/challenges\?status=Open&cert_id=1&limit=100$/);
+    const one = await client.getChallenge(7);
+    assert.equal(one.challenge_id, 7);
+
+    await client.buildOpenChallengeTx({
+      challenger: "GC4LU2Q42A2QC4ZXX4VDXXZFJ2XWMKXHAAOR5W6OUACTXKZCDX6AHAZE",
+      certId: 1,
+      evidenceHashHex: evidence,
+      evidenceUri: "ipfs://bafyevidence",
+    });
+    await client.buildResolveChallengeTx({ resolver: "GDSXVE5PUV2OU3D2AFG5WHHRVA354RAEGUGIMHNK57UOMOXQA5ATDJQN", challengeId: 3, upheld: false });
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+
+  assert.equal(calls[0].method, "open_challenge");
+  assert.equal(calls[0].source, "GC4LU2Q42A2QC4ZXX4VDXXZFJ2XWMKXHAAOR5W6OUACTXKZCDX6AHAZE");
+  assert.equal(calls[0].args[1], 1n);
+  assert.equal(calls[0].args[3], "ipfs://bafyevidence");
+  assert.equal(calls[1].method, "resolve_challenge");
+  assert.deepEqual(calls[1].args.slice(1), [3n, false]);
 });

@@ -247,3 +247,36 @@ test("stewards and faucet pages render indexed governance and setup panels", asy
   await expect(page.getByRole("heading", { name: /Testnet Wallet & Faucet Setup/i })).toBeVisible();
   await expect(page.getByText(/Coordinator Workshop Batch Airdrop/i)).toBeVisible();
 });
+
+test("challenges page lists docket and loads a certificate from ?cert=", async ({ page }) => {
+  await page.route("**/api/v1/challenges?**", (route) =>
+    route.fulfill({
+      json: {
+        challenges: [
+          {
+            challenge_id: 1,
+            cert_id: 1,
+            challenger: "GCHAL1111111111111111111111111111111111111111111111111111",
+            evidence_hash: "e".repeat(64),
+            evidence_uri: "ipfs://bafyevidence",
+            opened_at: 1_796_600_000,
+            status: "Open",
+            resolver: null,
+            resolved_at: 0,
+          },
+        ],
+        total: 1,
+        limit: 100,
+        offset: 0,
+      },
+    })
+  );
+  await page.route("**/api/v1/certificates/1", (route) =>
+    route.fulfill({ json: { ...MOCK_CERT, issued_at: Math.floor(Date.now() / 1000) } })
+  );
+
+  await page.goto("/challenges?cert=1");
+  await expect(page.getByRole("heading", { name: "Certificate Challenges" })).toBeVisible();
+  await expect(page.getByText("Challenge #1 · Certificate #1")).toBeVisible();
+  await expect(page.getByText(/window \d+d/)).toBeVisible();
+});

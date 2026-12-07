@@ -6,7 +6,8 @@ import {
   formatCertificatesCsv,
   type Certificate,
 } from "@labquorum/sdk";
-import { Download, ExternalLink, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Download, ExternalLink, Gavel, ShieldCheck } from "lucide-react";
 import { APP_CONFIG, DOMAINS, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { downloadTextFile } from "@/lib/download";
 import { sha256HexFromFile, sha256HexFromText } from "@/lib/hash";
@@ -218,8 +219,13 @@ export default function VerifyArtifactPage() {
           {certs.map((c) => (
             <div key={c.cert_id} className="rounded-xl border border-[#dfdcd3] bg-white p-5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-semibold">
+                <span className="font-semibold flex items-center gap-2">
                   Certificate #{c.cert_id} · {c.outcome}
+                  {c.disputed && (
+                    <span className="text-[11px] font-medium px-1.5 py-0.5 rounded border border-rose-200 bg-rose-50 text-rose-800">
+                      Disputed
+                    </span>
+                  )}
                 </span>
                 <span className="text-xs font-mono px-2 py-0.5 rounded bg-stone-100">
                   {c.domain} · {c.quorum_votes} votes
@@ -236,6 +242,12 @@ export default function VerifyArtifactPage() {
                   <CopyButton value={c.report_hash} label="Copy SHA-256" />
                 </div>
               </div>
+              <Link
+                href={`/challenges?cert=${c.cert_id}`}
+                className="inline-flex items-center gap-1 text-xs text-[#1e40af] hover:underline"
+              >
+                <Gavel className="h-3 w-3" /> {c.disputed ? "View challenges" : "Challenge this certificate"}
+              </Link>
             </div>
           ))}
 

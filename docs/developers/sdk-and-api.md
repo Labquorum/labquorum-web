@@ -41,6 +41,20 @@ const commitTx = await client.buildCommitVerdictTx({
   bountyId: 1,
   commitmentHex,
 });
+
+// Public certificate challenges
+const openTx = await client.buildOpenChallengeTx({
+  challenger: "GCHALLENGER...",
+  certId: 1,
+  evidenceHashHex,
+  evidenceUri: "ipfs://bafy...",
+});
+const open = await client.listChallenges({ status: "Open" });
+const ruling = await client.buildResolveChallengeTx({
+  resolver: "GSTEWARD...",
+  challengeId: open[0].challenge_id,
+  upheld: true,
+});
 ```
 
 ## Indexer REST API (`labquorum-indexer`)
@@ -64,6 +78,8 @@ const commitTx = await client.buildCommitVerdictTx({
 | `GET` | `/api/v1/certificates/feed.xml` | Atom 1.0 XML feed of latest 50 minted replication certificates |
 | `GET` | `/api/v1/certificates/{id}` | Get single replication certificate by ID |
 | `GET` | `/api/v1/certificates/by-artifact/{hash}` | Look up replication certificates by SHA-256 |
+| `GET` | `/api/v1/challenges` | List certificate challenges (`status`, `cert_id`, `challenger`, `limit`, `offset`) |
+| `GET` | `/api/v1/challenges/{id}` | Get one challenge with evidence hash/URI and resolution |
 | `GET` | `/api/v1/reviewers` | List accredited reviewers (`domain`, `active`) |
 | `GET` | `/api/v1/reviewers/leaderboard` | Ranked active reviewers by quorum agreements and agreement rate |
 | `GET` | `/api/v1/reviewers/{address}` | Get reviewer profile by Stellar address |

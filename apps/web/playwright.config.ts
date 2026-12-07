@@ -14,19 +14,20 @@ function resolveLocalChromium(): string | undefined {
 }
 
 const executablePath = resolveLocalChromium();
+const port = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
   use: {
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: `http://127.0.0.1:${port}`,
     headless: true,
     launchOptions: executablePath ? { executablePath } : undefined,
   },
   webServer: {
-    command: "pnpm start --port 3100",
-    url: "http://127.0.0.1:3100",
+    command: `pnpm start --port ${port}`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

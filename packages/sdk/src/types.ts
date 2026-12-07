@@ -173,3 +173,27 @@ export interface LabQuorumConfig {
   indexerUrl: string;
   contracts: LabQuorumContracts;
 }
+
+export type ChallengeStatus = "Open" | "Upheld" | "Rejected";
+
+/** Seconds after issuance during which a certificate can be challenged (30 days). */
+export const CHALLENGE_WINDOW_SECS = 2_592_000;
+
+export interface CertificateChallenge {
+  challenge_id: number;
+  cert_id: number;
+  challenger: string;
+  evidence_hash: string;
+  evidence_uri: string;
+  opened_at: number;
+  status: ChallengeStatus;
+  resolver?: string | null;
+  resolved_at: number;
+}
+
+export interface PaginatedChallenges {
+  challenges: CertificateChallenge[];
+  total: number;
+  limit: number;
+  offset: number;
+}

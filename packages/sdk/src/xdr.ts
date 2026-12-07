@@ -1,5 +1,7 @@
 import { Address, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type {
+  CertificateChallenge,
+  ChallengeStatus,
   Bounty,
   BountyStatus,
   Certificate,
@@ -204,5 +206,20 @@ export function normalizeReviewerFromRpc(raw: Record<string, unknown>): Reviewer
     verdicts_submitted: Number(raw.verdicts_submitted ?? 0),
     quorum_agreements: Number(raw.quorum_agreements ?? 0),
     registered_at: Number(raw.registered_at ?? 0),
+  };
+}
+
+export function normalizeChallengeFromRpc(raw: Record<string, unknown>): CertificateChallenge {
+  const resolver = raw.resolver;
+  return {
+    challenge_id: Number(raw.challenge_id ?? 0),
+    cert_id: Number(raw.cert_id ?? 0),
+    challenger: String(raw.challenger ?? ""),
+    evidence_hash: normalizeHash(raw.evidence_hash) ?? "",
+    evidence_uri: String(raw.evidence_uri ?? ""),
+    opened_at: Number(raw.opened_at ?? 0),
+    status: normalizeEnumString(raw.status) as ChallengeStatus,
+    resolver: resolver === undefined || resolver === null ? null : String(resolver),
+    resolved_at: Number(raw.resolved_at ?? 0),
   };
 }

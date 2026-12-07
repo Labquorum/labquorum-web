@@ -42,6 +42,14 @@ Stores immutable verification certificates and indexes them by `artifact_hash`.
 | `get_certificates_paginated` | Read-only | `offset: u64, limit: u32` | `Vec<ReplicationCertificate>` |
 | `get_certs_by_artifact` | Read-only | `artifact_hash: BytesN<32>` | `Vec<u64>` |
 | `cert_count` | Read-only | — | `u64` |
+| `set_reviewer_registry` | `admin` | `registry: Address` | `Result<(), RepRegistryError>` |
+| `open_challenge` | `challenger` | `challenger, cert_id: u64, evidence_hash: BytesN<32>, evidence_uri: String` | `Result<u64, RepRegistryError>` |
+| `resolve_challenge` | `admin` or domain steward | `resolver, challenge_id: u64, upheld: bool` | `Result<(), RepRegistryError>` |
+| `get_challenge` | Read-only | `challenge_id: u64` | `Option<CertificateChallenge>` |
+| `get_cert_challenges` | Read-only | `cert_id: u64` | `Vec<u64>` |
+| `get_open_challenge` | Read-only | `cert_id: u64` | `Option<u64>` |
+| `get_challenges_paginated` | Read-only | `offset: u64, limit: u32` (max 25) | `Vec<CertificateChallenge>` |
+| `challenge_count` | Read-only | — | `u64` |
 
 ## 3. `bounty_escrow`
 
