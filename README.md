@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="Apache 2.0" />
 </p>
 
-# LabQuorum — Web App, SDK & Docs | [Live Docs](https://labquorum.github.io/labquorum-web/)
+# LabQuorum — Web App, SDK & Docs | [Live App](https://labquorum.vercel.app) | [Live Docs](https://labquorum.github.io/labquorum-web/)
 
 Monorepo containing the **@labquorum/sdk** TypeScript package, **Next.js 16** web application (`apps/web`), and GitBook-compatible documentation (`docs/`) for the **LabQuorum** open-science replication protocol on Stellar.
 
@@ -22,9 +22,11 @@ labquorum-web/
 
 ## Try It in Five Minutes (Stellar Testnet)
 
+The app is live at **[labquorum.vercel.app](https://labquorum.vercel.app)**. Start with the seeded certificate: [labquorum.vercel.app/certificates/1](https://labquorum.vercel.app/certificates/1).
+
 1. Install [Freighter](https://freighter.app) and switch it to **Testnet**.
-2. Open `/faucet`, connect your wallet, click **1. Fund Testnet XLM (Friendbot)**, then **2. Mint 100 Test USDC**.
-3. Open `/bounties/create`, hash a local file or repo URL in-browser, and fund a replication bounty.
+2. Open [`/faucet`](https://labquorum.vercel.app/faucet), connect your wallet, click **1. Fund Testnet XLM (Friendbot)**, then **2. Mint 100 Test USDC**.
+3. Open [`/bounties/create`](https://labquorum.vercel.app/bounties/create), hash a local file or repo URL in-browser, and fund a replication bounty.
 4. Claim a bounty with a refundable 10% bond, submit a report URI + SHA-256, and watch accredited reviewers finalize and mint a certificate on `/verify`.
 5. Share the certificate at `/certificates/<id>`: one link with the artifact and report hashes, the bounty, every challenge, the 30-day challenge window, BibTeX and an embeddable status badge. `/certificates/1` is the seeded Testnet certificate.
 
