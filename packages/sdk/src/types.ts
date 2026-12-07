@@ -195,6 +195,17 @@ export interface CertificateChallenge {
   status: ChallengeStatus;
   resolver?: string | null;
   resolved_at: number;
+  /** Bond the challenger locked, in token stroops (0 or absent when none). Indexer v0.7+. */
+  bond_amount?: number;
+  /** Who received the bond: the challenger if upheld, the replicator if rejected. */
+  bond_recipient?: string | null;
+}
+
+/** Bond required to open a challenge, as configured on replication_registry (v0.7+). */
+export interface ChallengeBondConfig {
+  token: string;
+  /** Amount in token stroops. */
+  amount: number;
 }
 
 export interface PaginatedChallenges {
@@ -247,7 +258,9 @@ export type ActivityKind =
   | "certificate_minted"
   | "certificate_disputed"
   | "challenge_opened"
-  | "challenge_resolved";
+  | "challenge_resolved"
+  | "challenge_bond_settled"
+  | "challenge_bond_updated";
 
 export interface ActivityEvent {
   id: string;

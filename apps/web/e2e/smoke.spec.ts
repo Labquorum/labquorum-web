@@ -279,9 +279,23 @@ test("challenges page lists docket and loads a certificate from ?cert=", async (
             status: "Open",
             resolver: null,
             resolved_at: 0,
+            bond_amount: 50_000_000,
+          },
+          {
+            challenge_id: 2,
+            cert_id: 1,
+            challenger: "GCHAL2222222222222222222222222222222222222222222222222222",
+            evidence_hash: "f".repeat(64),
+            evidence_uri: "ipfs://bafyevidence2",
+            opened_at: 1_796_500_000,
+            status: "Rejected",
+            resolver: "GSTEWARD11111111111111111111111111111111111111111111111111",
+            resolved_at: 1_796_550_000,
+            bond_amount: 50_000_000,
+            bond_recipient: MOCK_CERT.replicator,
           },
         ],
-        total: 1,
+        total: 2,
         limit: 100,
         offset: 0,
       },
@@ -295,6 +309,8 @@ test("challenges page lists docket and loads a certificate from ?cert=", async (
   await expect(page.getByRole("heading", { name: "Certificate Challenges" })).toBeVisible();
   await expect(page.getByText("Challenge #1 · Certificate #1")).toBeVisible();
   await expect(page.getByText(/window \d+d/)).toBeVisible();
+  await expect(page.getByText("Bond: 5.00 USDC · locked until resolved")).toBeVisible();
+  await expect(page.getByText(/Bond: 5\.00 USDC · paid to replicator/)).toBeVisible();
 });
 
 test("replicator portfolio renders stats and certificates", async ({ page }) => {

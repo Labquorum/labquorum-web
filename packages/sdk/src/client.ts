@@ -14,6 +14,7 @@ import type {
   BountyStatus,
   Certificate,
   CertificateChallenge,
+  ChallengeBondConfig,
   ChallengeStatus,
   DomainSteward,
   DomainSummary,
@@ -35,6 +36,7 @@ import {
   decodeScVal,
   normalizeBountyFromRpc,
   normalizeCertFromRpc,
+  normalizeChallengeBond,
   normalizeChallengeFromRpc,
   normalizeReviewerFromRpc,
   normalizeVoteFromRpc,
@@ -434,6 +436,15 @@ export class LabQuorumClient {
       throw new Error(`Contract read ${method} returned no value`);
     }
     return decodeScVal<T>(sim.result.retval);
+  }
+
+  /** Bond a challenger must lock to open a challenge, or null if challenges are free. */
+  async getChallengeBondFromRpc(): Promise<ChallengeBondConfig | null> {
+    const raw = await this.readContract<unknown>(
+      this.config.contracts.replicationRegistryId,
+      "get_challenge_bond"
+    );
+    return normalizeChallengeBond(raw);
   }
 
   async getUsdcBalance(address: string): Promise<bigint> {

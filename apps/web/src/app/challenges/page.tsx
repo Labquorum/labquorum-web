@@ -2,10 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   CHALLENGE_WINDOW_SECS,
+  formatUSDC,
   type Certificate,
   type CertificateChallenge,
+  type ChallengeBondConfig,
   type ChallengeStatus,
 } from "@labquorum/sdk";
 import { Check, ExternalLink, Gavel, ShieldAlert, X } from "lucide-react";
@@ -130,6 +133,26 @@ function ChallengesBoard() {
     setEvidenceHash(await sha256HexFromText(evidenceNote));
   }
 
+  // Bond a challenger must lock (null = free), and the connected wallet's test-USDC balance.
+  const [bond, setBond] = useState<ChallengeBondConfig | null>(null);
+  const [balance, setBalance] = useState<bigint | null>(null);
+  useEffect(() => {
+    getLabQuorumClient()
+      .getChallengeBondFromRpc()
+      .then(setBond)
+      .catch(() => setBond(null));
+  }, []);
+  useEffect(() => {
+    setBalance(null);
+    const client = getLabQuorumClient();
+    if (!address || !bond || bond.token !== client.config.contracts.testFaucetId) return;
+    client
+      .getUsdcBalance(address)
+      .then(setBalance)
+      .catch(() => setBalance(null));
+  }, [address, bond]);
+  const cannotAffordBond = !!bond && balance !== null && balance < BigInt(bond.amount);
+
   const isReplicator = !!(address && cert && cert.replicator === address);
   const windowClosed = !!cert && windowRemaining(cert) === "closed";
   const canOpen =
@@ -139,7 +162,8 @@ function ChallengesBoard() {
     !windowClosed &&
     /^[0-9a-f]{64}$/.test(evidenceHash) &&
     evidenceUri.trim().length > 0 &&
-    evidenceUri.length <= 256;
+    evidenceUri.length <= 256 &&
+    !cannotAffordBond;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -245,6 +269,28 @@ function ChallengesBoard() {
                 className="mt-1 w-full rounded-md border border-[#dfdcd3] px-3 py-2 text-xs font-mono"
               />
             </label>
+            {bond ? (
+              <div
+                className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1"
+                data-testid="challenge-bond"
+              >
+                <div>
+                  Opening a challenge locks a <strong>{formatUSDC(bond.amount)} USDC</strong> bond. It is refunded if
+                  the challenge is upheld and paid to the replicator if it is rejected.
+                </div>
+                {cannotAffordBond && (
+                  <div className="font-medium">
+                    Your balance is {formatUSDC(Number(balance))} USDC.{" "}
+                    <Link href="/faucet" className="underline">
+                      Get test USDC
+                    </Link>{" "}
+                    first.
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#525b6c]">No bond is required to open a challenge.</p>
+            )}
             <button
               type="button"
               disabled={busy || !canOpen}
@@ -322,6 +368,16 @@ function ChallengesBoard() {
                 {c.status !== "Open" && c.resolver && (
                   <div>
                     Resolved by {shortAddr(c.resolver)} · {formatDate(c.resolved_at)}
+                  </div>
+                )}
+                {!!c.bond_amount && (
+                  <div>
+                    Bond: {formatUSDC(c.bond_amount)} USDC
+                    {c.bond_recipient
+                      ? c.status === "Upheld"
+                        ? ` · refunded to ${shortAddr(c.bond_recipient)}`
+                        : ` · paid to replicator ${shortAddr(c.bond_recipient)}`
+                      : " · locked until resolved"}
                   </div>
                 )}
               </div>

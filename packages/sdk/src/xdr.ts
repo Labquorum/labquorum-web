@@ -1,6 +1,7 @@
 import { Address, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type {
   CertificateChallenge,
+  ChallengeBondConfig,
   ChallengeStatus,
   Bounty,
   BountyStatus,
@@ -207,6 +208,15 @@ export function normalizeReviewerFromRpc(raw: Record<string, unknown>): Reviewer
     quorum_agreements: Number(raw.quorum_agreements ?? 0),
     registered_at: Number(raw.registered_at ?? 0),
   };
+}
+
+/** Normalizes `get_challenge_bond` output; returns null when no bond is configured. */
+export function normalizeChallengeBond(raw: unknown): ChallengeBondConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const amount = Number(r.amount ?? 0);
+  if (!r.token || !(amount > 0)) return null;
+  return { token: String(r.token), amount };
 }
 
 export function normalizeChallengeFromRpc(raw: Record<string, unknown>): CertificateChallenge {

@@ -13,6 +13,7 @@ import {
   hexToBytes32,
   normalizeBountyFromRpc,
   normalizeCertFromRpc,
+  normalizeChallengeBond,
   normalizeChallengeFromRpc,
   normalizeReviewerFromRpc,
   normalizeVoteFromRpc,
@@ -560,4 +561,11 @@ test("listActivity builds the activity query string", async () => {
   }
   assert.match(seen[0], /\/api\/v1\/activity$/);
   assert.match(seen[1], /\/api\/v1\/activity\?bounty_id=3&actor=GS&kind=verdict_cast&limit=5&offset=10$/);
+});
+
+test("normalizeChallengeBond decodes the bond config and treats zero as no bond", () => {
+  assert.deepEqual(normalizeChallengeBond({ token: "CTOKEN", amount: 50_000_000n }), { token: "CTOKEN", amount: 50_000_000 });
+  assert.equal(normalizeChallengeBond(null), null);
+  assert.equal(normalizeChallengeBond(undefined), null);
+  assert.equal(normalizeChallengeBond({ token: "CTOKEN", amount: 0n }), null);
 });

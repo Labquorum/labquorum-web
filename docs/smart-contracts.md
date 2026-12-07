@@ -50,6 +50,9 @@ Stores immutable verification certificates and indexes them by `artifact_hash`.
 | `get_challenge` | Read-only | `challenge_id: u64` | `Option<CertificateChallenge>` |
 | `get_cert_challenges` | Read-only | `cert_id: u64` | `Vec<u64>` |
 | `get_open_challenge` | Read-only | `cert_id: u64` | `Option<u64>` |
+| `set_challenge_bond` | `admin` | `token: Address, amount: i128` (0 disables) | `Result<(), RepRegistryError>` |
+| `get_challenge_bond` | Read-only | — | `Option<ChallengeBondConfig>` |
+| `get_challenge_bond_held` | Read-only | `challenge_id: u64` | `Option<ChallengeBond>` |
 | `get_challenges_paginated` | Read-only | `offset: u64, limit: u32` (max 25) | `Vec<CertificateChallenge>` |
 | `challenge_count` | Read-only | — | `u64` |
 

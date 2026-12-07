@@ -43,6 +43,8 @@ const ICONS: Partial<Record<ActivityKind, typeof Activity>> = {
   certificate_disputed: ShieldAlert,
   challenge_opened: Gavel,
   challenge_resolved: Gavel,
+  challenge_bond_settled: CircleDollarSign,
+  challenge_bond_updated: CircleDollarSign,
   reviewer_registered: UserCheck,
   reviewer_status_updated: UserCheck,
   reviewer_affiliation_updated: UserCheck,
@@ -90,7 +92,13 @@ export function describeActivity(e: ActivityEvent): string {
     case "certificate_disputed":
       return `${cert[0].toUpperCase()}${cert.slice(1)} flagged as disputed`;
     case "challenge_opened":
-      return `${who} opened challenge #${e.challenge_id} against ${cert}`;
+      return `${who} opened challenge #${e.challenge_id} against ${cert}${e.amount ? `, bonding ${usdc(e.amount)}` : ""}`;
+    case "challenge_bond_settled":
+      return e.detail === "refunded"
+        ? `Challenge #${e.challenge_id} bond of ${usdc(e.amount)} refunded to ${who}`
+        : `Challenge #${e.challenge_id} bond of ${usdc(e.amount)} paid to replicator ${who}`;
+    case "challenge_bond_updated":
+      return e.amount ? `Challenge bond set to ${usdc(e.amount)}` : "Challenge bond removed";
     case "challenge_resolved":
       return `Challenge #${e.challenge_id} on ${cert} was ${e.detail === "Upheld" ? "upheld" : "rejected"}`;
     case "reviewer_registered":
