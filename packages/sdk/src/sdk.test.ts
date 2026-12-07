@@ -476,3 +476,31 @@ test("certificate challenges: normalizer, indexer queries and tx builders", asyn
   assert.equal(calls[1].method, "resolve_challenge");
   assert.deepEqual(calls[1].args.slice(1), [3n, false]);
 });
+
+test("replicator profile and leaderboard hit indexer endpoints", async () => {
+  const client = new LabQuorumClient({
+    rpcUrl: "https://soroban-testnet.example.invalid",
+    networkPassphrase: "Test SDF Network ; September 2015",
+    indexerUrl: "https://indexer.example.invalid",
+    contracts: { reviewerRegistryId: "", replicationRegistryId: "", bountyEscrowId: "", testFaucetId: "" },
+  });
+  const seen: string[] = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    seen.push(url);
+    const profile = { address: "GALICE", certificates_total: 2, reproduced: 1, failed_to_reproduce: 1, disputed: 0, total_earned: 1200, domains: ["CS_SYS"], first_certified_at: 1, last_certified_at: 2 };
+    const body = url.includes("leaderboard") ? { replicators: [profile], total: 1, limit: 5, offset: 0 } : profile;
+    return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  }) as typeof fetch;
+  try {
+    const p = await client.getReplicatorProfile("GALICE");
+    assert.equal(p.total_earned, 1200);
+    const lb = await client.getReplicatorLeaderboard({ domain: "CS_SYS", limit: 5 });
+    assert.equal(lb.replicators[0].address, "GALICE");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+  assert.match(seen[0], /\/api\/v1\/replicators\/GALICE$/);
+  assert.match(seen[1], /\/api\/v1\/replicators\/leaderboard\?domain=CS_SYS&limit=5$/);
+});

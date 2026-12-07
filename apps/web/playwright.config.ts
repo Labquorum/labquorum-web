@@ -26,7 +26,8 @@ export default defineConfig({
     launchOptions: executablePath ? { executablePath } : undefined,
   },
   webServer: {
-    command: `pnpm start --port ${port}`,
+    // Launch Next directly (not via pnpm) so Playwright can terminate the server process it spawns.
+    command: `node node_modules/next/dist/bin/next start --port ${port}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

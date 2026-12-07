@@ -233,7 +233,12 @@ export default function VerifyArtifactPage() {
               </div>
               <div className="text-xs font-mono text-[#525b6c] space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span>Replicator: {shortAddr(c.replicator)}</span>
+                  <span>
+                    Replicator:{" "}
+                    <Link href={`/replicators/${c.replicator}`} className="text-[#1e40af] hover:underline">
+                      {shortAddr(c.replicator)}
+                    </Link>
+                  </span>
                   <CopyButton value={c.replicator} label="Copy Address" />
                 </div>
                 <div>Report URI: {c.report_uri}</div>

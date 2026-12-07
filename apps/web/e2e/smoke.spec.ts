@@ -280,3 +280,26 @@ test("challenges page lists docket and loads a certificate from ?cert=", async (
   await expect(page.getByText("Challenge #1 · Certificate #1")).toBeVisible();
   await expect(page.getByText(/window \d+d/)).toBeVisible();
 });
+
+test("replicator portfolio renders stats and certificates", async ({ page }) => {
+  await page.route("**/api/v1/replicators/GREP1**", (route) =>
+    route.fulfill({
+      json: {
+        address: MOCK_CERT.replicator,
+        certificates_total: 1,
+        reproduced: 1,
+        failed_to_reproduce: 0,
+        disputed: 0,
+        total_earned: 1_000_000_000,
+        domains: ["CS_SYS"],
+        first_certified_at: MOCK_CERT.issued_at,
+        last_certified_at: MOCK_CERT.issued_at,
+        certificates: [MOCK_CERT],
+      },
+    })
+  );
+  await page.goto(`/replicators/${MOCK_CERT.replicator}`);
+  await expect(page.getByRole("heading", { name: "Replication Portfolio" })).toBeVisible();
+  await expect(page.getByText("100.00")).toBeVisible();
+  await expect(page.getByText("Certificate #1 · Reproduced")).toBeVisible();
+});

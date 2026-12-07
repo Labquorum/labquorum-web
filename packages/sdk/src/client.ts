@@ -20,8 +20,10 @@ import type {
   PaginatedBounties,
   PaginatedCertificates,
   PaginatedChallenges,
+  PaginatedReplicators,
   PaginatedReviewerLeaderboard,
   ProtocolStats,
+  ReplicatorProfile,
   Reviewer,
   ReviewerStats,
   VerdictOutcome,
@@ -256,6 +258,27 @@ export class LabQuorumClient {
 
   async getCertificate(certId: number): Promise<Certificate> {
     return this.fetchJSON<Certificate>(`/api/v1/certificates/${certId}`);
+  }
+
+  async getReplicatorProfile(address: string): Promise<ReplicatorProfile> {
+    return this.fetchJSON<ReplicatorProfile>(
+      `/api/v1/replicators/${encodeURIComponent(address)}`
+    );
+  }
+
+  async getReplicatorLeaderboard(params?: {
+    domain?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PaginatedReplicators> {
+    const qs = new URLSearchParams();
+    if (params?.domain) qs.set("domain", params.domain);
+    if (params?.limit !== undefined) qs.set("limit", String(params.limit));
+    if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+    const s = qs.toString();
+    return this.fetchJSON<PaginatedReplicators>(
+      `/api/v1/replicators/leaderboard${s ? `?${s}` : ""}`
+    );
   }
 
   async listChallengesPage(params?: {

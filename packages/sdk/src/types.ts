@@ -197,3 +197,24 @@ export interface PaginatedChallenges {
   limit: number;
   offset: number;
 }
+
+export interface ReplicatorProfile {
+  address: string;
+  certificates_total: number;
+  reproduced: number;
+  failed_to_reproduce: number;
+  disputed: number;
+  /** USDC stroops earned from finalized bounties. */
+  total_earned: number;
+  domains: string[];
+  first_certified_at: number;
+  last_certified_at: number;
+  certificates?: Certificate[];
+}
+
+export interface PaginatedReplicators {
+  replicators: ReplicatorProfile[];
+  total: number;
+  limit: number;
+  offset: number;
+}

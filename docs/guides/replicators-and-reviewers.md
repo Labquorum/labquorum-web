@@ -22,3 +22,7 @@
    - Generate or import a 32-byte secret salt and download the `.json` salt backup before signing `1. Commit Blinded Verdict` (`commit_verdict`).
    - Once fellow reviewers commit, sign `2. Reveal & Settle` (`reveal_verdict`) with your original verdict, notes, and salt to verify the `sha256(outcome_tag || notes_hash || salt)` commitment on-chain.
 5. Reviewers in the winning quorum split `reviewer_pool` equally, and their agreement statistics appear on `/dashboard` and `/steward`.
+
+## Your Public Replication Portfolio
+
+Every certificate you earn is aggregated at `/replicators/<your G-address>` in the web app: outcome counts, disputes, domains, USDC earned and each certificate with links to its bounty, report and challenge history. Use **Copy Portfolio Link** to add it to a CV, graduate-school application or lab-position request, and **Export BibTeX** to cite your replications. The `/replicators` page ranks contributors by undisputed certificates, so a disputed certificate never helps your rank.
