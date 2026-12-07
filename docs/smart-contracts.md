@@ -2,6 +2,8 @@
 
 All four contracts are written in Rust using `soroban-sdk 30.0.0` (target `wasm32v1-none`, 7-decimal SEP-41 token units).
 
+> **Upgradeability (v0.6.0+).** Every contract below also exposes `upgrade(new_wasm_hash: BytesN<32>)` (admin only; swaps the WASM in place and emits `contract_upgraded`) and a read-only `version() -> String`. Contract IDs and storage survive upgrades, so integrators can pin the IDs in `deployments/testnet.json`.
+
 ## 1. `reviewer_registry`
 
 Maintains accredited domain reviewers, protocol parameters, and historical agreement counters.
