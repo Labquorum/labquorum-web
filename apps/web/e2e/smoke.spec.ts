@@ -442,3 +442,18 @@ test("certificate page flags an open challenge and a missing certificate", async
   await page.goto("/certificates/abc");
   await expect(page.getByRole("heading", { name: "Certificate not found" })).toBeVisible();
 });
+
+test("certificate link previews: metadata and a 1200x630 PNG card", async ({ page, request }) => {
+  // An invalid id never reaches the indexer or RPC, so this is deterministic offline.
+  await page.goto("/certificates/abc");
+  await expect(page).toHaveTitle("Certificate not found · LabQuorum");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/certificates\/abc\/opengraph-image/);
+  await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
+
+  const img = await request.get("/certificates/abc/opengraph-image");
+  expect(img.status()).toBe(200);
+  expect(img.headers()["content-type"]).toBe("image/png");
+  const png = await img.body();
+  expect(png.readUInt32BE(16)).toBe(1200);
+  expect(png.readUInt32BE(20)).toBe(630);
+});

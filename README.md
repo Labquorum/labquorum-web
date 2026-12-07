@@ -32,7 +32,7 @@ labquorum-web/
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FLabquorum%2Flabquorum-web&root-directory=apps%2Fweb&env=NEXT_PUBLIC_INDEXER_URL&envDescription=Base%20URL%20of%20a%20running%20labquorum-indexer%20(e.g.%20https%3A%2F%2Flabquorum-indexer.onrender.com)&project-name=labquorum)
 
-Set the project root to `apps/web` (the button does this). The only required variable is `NEXT_PUBLIC_INDEXER_URL`; RPC, network and contract IDs default to the live Testnet deployment (see `apps/web/.env.example` to override them). Without an indexer the app still reads bounties and certificates directly from Soroban RPC.
+Set the project root to `apps/web` (the button does this). The only required variable is `NEXT_PUBLIC_INDEXER_URL`; RPC, network and contract IDs default to the live Testnet deployment (see `apps/web/.env.example` to override them). Without an indexer the app still reads bounties and certificates directly from Soroban RPC. Link previews (Open Graph images for `/certificates/<id>`) use Vercel's production domain automatically; elsewhere set `NEXT_PUBLIC_SITE_URL` to the public origin.
 
 ## Quick Start
 
