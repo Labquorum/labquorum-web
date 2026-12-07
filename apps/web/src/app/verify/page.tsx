@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   formatCertificatesBibtex,
   formatCertificatesCsv,
@@ -14,6 +15,16 @@ import { sha256HexFromFile, sha256HexFromText } from "@/lib/hash";
 import { CopyButton } from "@/components/CopyButton";
 
 export default function VerifyArtifactPage() {
+  return (
+    <Suspense fallback={null}>
+      <VerifyArtifact />
+    </Suspense>
+  );
+}
+
+function VerifyArtifact() {
+  const searchParams = useSearchParams();
+  const autoLookedUp = useRef(false);
   const [hashInput, setHashInput] = useState("");
   const [domainFilter, setDomainFilter] = useState("");
   const [outcomeFilter, setOutcomeFilter] = useState("");
@@ -47,6 +58,20 @@ export default function VerifyArtifactPage() {
       active = false;
     };
   }, [certs]);
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const badgeMarkdown =
+    hashInput.length === 64
+      ? `[![LabQuorum Status](${origin}/api/badge/${hashInput})](${origin}/verify?hash=${hashInput})`
+      : "";
+
+  // Deep link: /verify?hash=<sha256> looks the artifact up on load (used by badges and feeds).
+  useEffect(() => {
+    const hash = searchParams.get("hash")?.trim().replace(/^0x/i, "").toLowerCase();
+    if (autoLookedUp.current || !hash || !/^[0-9a-f]{64}$/.test(hash)) return;
+    autoLookedUp.current = true;
+    void lookupHash(hash);
+  }, [searchParams]);
 
   async function browseCertificates(
     domain = domainFilter,
@@ -288,21 +313,21 @@ export default function VerifyArtifactPage() {
             </div>
           ))}
 
-          {hashInput.length === 64 && (
+          {badgeMarkdown && (
             <div className="rounded-xl border border-[#dfdcd3] bg-stone-50 p-4 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-[#14181f]">
                   Embed Verification Badge in Academic README
                 </span>
                 <CopyButton
-                  value={`![LabQuorum Status](${typeof window !== "undefined" ? window.location.origin : ""}/api/badge/${hashInput})`}
+                  value={badgeMarkdown}
                   label="Copy Markdown"
                 />
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/api/badge/${hashInput}`} alt="LabQuorum verification badge" className="h-5" />
               <code className="block rounded bg-white border border-[#dfdcd3] p-2 font-mono overflow-x-auto">
-                {`![LabQuorum Status](${typeof window !== "undefined" ? window.location.origin : ""}/api/badge/${hashInput})`}
+                {badgeMarkdown}
               </code>
             </div>
           )}

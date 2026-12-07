@@ -11,6 +11,7 @@ import {
   FileUp,
   Gavel,
   Hand,
+  Rss,
   ShieldAlert,
   UserCheck,
   Vote,
@@ -116,8 +117,20 @@ function timeAgo(at: number): string {
 function eventHref(e: ActivityEvent): string | null {
   if (e.kind.startsWith("challenge_") && e.cert_id !== undefined) return `/challenges?cert=${e.cert_id}`;
   if (e.bounty_id !== undefined) return `/bounties/${e.bounty_id}`;
+  if (e.actor && e.kind.startsWith("reviewer_")) return `/reviewers/${e.actor}`;
+  if (e.kind === "steward_updated") return "/steward";
   if (e.actor && e.kind === "certificate_minted") return `/replicators/${e.actor}`;
   return null;
+}
+
+/** Atom feed URL on the indexer for the same query, for feed readers. */
+export function activityFeedUrl(indexerUrl: string, query?: FeedQuery): string {
+  const qs = new URLSearchParams();
+  if (query?.bountyId !== undefined) qs.set("bounty_id", String(query.bountyId));
+  if (query?.certId !== undefined) qs.set("cert_id", String(query.certId));
+  if (query?.actor) qs.set("actor", query.actor);
+  const s = qs.toString();
+  return `${indexerUrl.replace(/\/$/, "")}/api/v1/activity/feed.xml${s ? `?${s}` : ""}`;
 }
 
 export function ActivityFeed({
@@ -153,10 +166,23 @@ export function ActivityFeed({
 
   return (
     <section className="rounded-xl border border-[#dfdcd3] bg-white p-5" data-testid="activity-feed">
-      <h2 className="flex items-center gap-2 text-sm font-semibold">
-        <Activity className="h-4 w-4 text-[#1e40af]" /> {title}
-        {total > 0 && <span className="text-xs font-normal text-[#525b6c]">({total} events)</span>}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <Activity className="h-4 w-4 text-[#1e40af]" /> {title}
+          {total > 0 && <span className="text-xs font-normal text-[#525b6c]">({total} events)</span>}
+        </h2>
+        {!failed && (
+          <a
+            href={activityFeedUrl(getLabQuorumClient().config.indexerUrl, query)}
+            target="_blank"
+            rel="noreferrer"
+            title="Follow this activity in a feed reader (Atom)"
+            className="inline-flex items-center gap-1 text-xs text-[#1e40af] hover:underline"
+          >
+            <Rss className="h-3.5 w-3.5" /> Subscribe
+          </a>
+        )}
+      </div>
       {failed ? (
         <p className="mt-3 text-xs text-[#525b6c]">Activity needs the indexer, which is unreachable right now.</p>
       ) : events === null ? (

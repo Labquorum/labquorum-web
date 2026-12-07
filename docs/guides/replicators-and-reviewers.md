@@ -26,3 +26,12 @@
 ## Your Public Replication Portfolio
 
 Every certificate you earn is aggregated at `/replicators/<your G-address>` in the web app: outcome counts, disputes, domains, USDC earned and each certificate with links to its bounty, report and challenge history. Use **Copy Portfolio Link** to add it to a CV, graduate-school application or lab-position request, and **Export BibTeX** to cite your replications. The `/replicators` page ranks contributors by undisputed certificates, so a disputed certificate never helps your rank.
+
+## Your Public Reviewer Profile
+
+Every accredited reviewer has a page at `/reviewers/<your-G-address>`, linked from the **Reviewers** leaderboard and from the vote list on each bounty. It shows your domain, accreditation date, affiliation hash, how many verdicts you cast, how often they matched the final quorum (agreement rate), your recent verdicts and your on-chain activity.
+
+## Following Activity in a Feed Reader
+
+Every activity panel has a **Subscribe** link to an Atom feed on the indexer (`/api/v1/activity/feed.xml`). Subscribe on a bounty page to hear about claims, submissions, verdicts and the certificate; subscribe on a profile to follow one address. The feed accepts `bounty_id`, `cert_id`, `actor` and `kind`, so you can also build narrower feeds by hand, for example `?kind=challenge_opened` for new challenges.
+

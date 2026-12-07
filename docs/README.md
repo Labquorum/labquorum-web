@@ -36,7 +36,7 @@ Select an academic domain (`CS_SYS`, `STEM`, `BIOMED`, `ECON`, `OER`), compute t
 
 ### 3. Verify Replication Certificates & Embed README Badges (`/verify`)
 
-Verify any dataset or code archive by SHA-256, export RFC-4180 CSV or BibTeX citations, browse certificates by domain, or embed a live SVG verification badge (`/api/badge/<sha256>`) directly in your repository README.
+Verify any dataset or code archive by SHA-256, export RFC-4180 CSV or BibTeX citations, browse certificates by domain, or embed a live SVG verification badge (`/api/badge/<sha256>`) directly in your repository README. The copied Markdown links the badge to `/verify?hash=<sha256>`, which opens the certificate directly.
 
 ![LabQuorum Verify Certificate Walkthrough](assets/verify-certificate-walkthrough.png)
 

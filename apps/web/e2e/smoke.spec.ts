@@ -332,3 +332,46 @@ test("activity feed renders on home and as the bounty timeline", async ({ page }
   await expect(timeline.getByText("Bounty timeline")).toBeVisible();
   await expect(timeline.getByText(/Certificate #1 issued to/)).toBeVisible();
 });
+
+test("reviewers leaderboard links to a reviewer profile with verdicts", async ({ page }) => {
+  const reviewer = "GREV1111111111111111111111111111111111111111111111111111";
+  await page.route(`**/api/v1/reviewers/${reviewer}/stats`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        reviewer: {
+          address: reviewer,
+          domain: "CS_SYS",
+          affiliation_hash: "c".repeat(64),
+          active: true,
+          verdicts_submitted: 4,
+          quorum_agreements: 3,
+          registered_at: 1_796_400_000,
+        },
+        agreement_rate_pct: 75,
+        verdicts_indexed: 1,
+        recent_verdicts: [{ bounty_id: 1, reviewer, verdict: "Reproduced", notes_hash: "d".repeat(64), cast_at: 1_796_550_000 }],
+      }),
+    })
+  );
+
+  await page.goto("/reviewers");
+  await expect(page.getByRole("heading", { name: /Accredited Reviewers/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "100%" })).toBeVisible();
+  await page.getByRole("link", { name: /GREV11/ }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/reviewers/${reviewer}$`));
+  await expect(page.getByText("75%")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Bounty #1" })).toHaveAttribute("href", "/bounties/1");
+  await expect(page.getByRole("link", { name: /Subscribe/ })).toHaveAttribute(
+    "href",
+    new RegExp(`/api/v1/activity/feed\\.xml\\?actor=${reviewer}$`)
+  );
+});
+
+test("verify page deep link looks up ?hash= and offers a linked badge", async ({ page }) => {
+  await page.goto(`/verify?hash=${SEEDED_HASH}`);
+  await expect(page.getByText(/Certificate #1 · Reproduced/i)).toBeVisible();
+  await expect(page.locator("code").filter({ hasText: "/api/badge/" })).toContainText(`/verify?hash=${SEEDED_HASH})`);
+});

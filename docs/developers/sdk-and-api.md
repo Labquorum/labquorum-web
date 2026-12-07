@@ -82,6 +82,7 @@ const ruling = await client.buildResolveChallengeTx({
 | `GET` | `/api/v1/replicators/{address}` | Replicator portfolio: outcome counts, disputes, earnings, certificates |
 | `GET` | `/api/v1/challenges` | List certificate challenges (`status`, `cert_id`, `challenger`, `limit`, `offset`) |
 | `GET` | `/api/v1/activity` | Protocol event timeline, newest first (`bounty_id`, `cert_id`, `actor`, `kind`, `limit`, `offset`) |
+| `GET` | `/api/v1/activity/feed.xml` | Atom feed of the activity timeline (same filters, 50 newest) |
 | `GET` | `/api/v1/challenges/{id}` | Get one challenge with evidence hash/URI and resolution |
 | `GET` | `/api/v1/reviewers` | List accredited reviewers (`domain`, `active`) |
 | `GET` | `/api/v1/reviewers/leaderboard` | Ranked active reviewers by quorum agreements and agreement rate |

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   bytesToHex,
@@ -736,7 +737,9 @@ export default function BountyDetailPage() {
           <div className="divide-y divide-[#dfdcd3]">
             {votes.map((v) => (
               <div key={v.reviewer} className="py-2.5 flex items-center justify-between text-xs">
-                <span className="font-mono">{shortAddr(v.reviewer)}</span>
+                <Link href={`/reviewers/${v.reviewer}`} className="font-mono text-[#1e40af] hover:underline">
+                  {shortAddr(v.reviewer)}
+                </Link>
                 <span className="font-semibold">{v.verdict}</span>
                 <span className="font-mono text-[#525b6c]">{v.notes_hash.slice(0, 12)}…</span>
               </div>
