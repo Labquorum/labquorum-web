@@ -6,7 +6,7 @@
     "dev": "pnpm --filter @labquorum/web dev",
     "build": "pnpm --filter @labquorum/sdk build && pnpm --filter @labquorum/web build",
     "typecheck": "pnpm --filter @labquorum/sdk typecheck && pnpm --filter @labquorum/web typecheck",
-    "test": "pnpm --filter @labquorum/sdk test"
+    "test": "pnpm --filter @labquorum/sdk test && pnpm --filter @labquorum/web test"
   },
   "pnpm": {
     "ignoredBuiltDependencies": [
