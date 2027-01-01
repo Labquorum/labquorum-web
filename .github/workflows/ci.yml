@@ -21,3 +21,5 @@ jobs:
       - run: pnpm --filter @labquorum/sdk test
       - run: pnpm --filter @labquorum/web typecheck
       - run: pnpm --filter @labquorum/web build
+      - run: pnpm --filter @labquorum/web exec playwright install chromium --with-deps
+      - run: pnpm --filter @labquorum/web test:e2e

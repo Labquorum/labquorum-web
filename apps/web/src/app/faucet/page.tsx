@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatUSDC, type DomainSteward, type Reviewer } from "@labquorum/sdk";
-import { Award, Coins, UserCheck } from "lucide-react";
+import { formatUSDC, parseUSDCToStroops, type DomainSteward, type Reviewer } from "@labquorum/sdk";
+import { Award, Coins, Send, UserCheck } from "lucide-react";
 import { APP_CONFIG, getLabQuorumClient, shortAddr } from "@/lib/config";
 import { useWallet } from "@/components/WalletContext";
 import { CopyButton } from "@/components/CopyButton";
@@ -15,6 +15,8 @@ export default function TestnetSetupPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [airdropAddrs, setAirdropAddrs] = useState("");
+  const [airdropUsdc, setAirdropUsdc] = useState("100");
 
   useEffect(() => {
     const client = getLabQuorumClient();
@@ -66,6 +68,39 @@ export default function TestnetSetupPage() {
       setBalance(await client.getUsdcBalance(address));
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Faucet drip failed (24h cooldown or missing XLM)");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runBatchAirdrop() {
+    if (!address) {
+      await connect();
+      return;
+    }
+    const recipients = airdropAddrs
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (recipients.length === 0 || recipients.length > 50) {
+      setErr("Provide 1 to 50 Stellar recipient addresses for batch_mint.");
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    setMsg(null);
+    try {
+      const client = getLabQuorumClient();
+      const tx = await client.buildBatchMintTx({
+        admin: address,
+        recipients,
+        amountEachStroops: parseUSDCToStroops(airdropUsdc || "100"),
+      });
+      const signed = await signTx(tx.toXDR());
+      await client.submitSignedXdr(signed);
+      setMsg(`Batch minted ${airdropUsdc} USDC each to ${recipients.length} student wallet(s).`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Batch airdrop failed (requires faucet admin signer)");
     } finally {
       setBusy(false);
     }
@@ -163,6 +198,42 @@ export default function TestnetSetupPage() {
             ))}
           </div>
         )}
+      </div>
+
+      <div className="rounded-xl border border-[#dfdcd3] bg-white p-6 space-y-3">
+        <h2 className="font-semibold flex items-center gap-2">
+          <Send className="h-5 w-5 text-[#1e40af]" /> Coordinator Workshop Batch Airdrop
+        </h2>
+        <p className="text-xs text-[#525b6c]">
+          Faucet admin tool invoking <code className="font-mono">TestFaucetToken.batch_mint</code> to
+          fund up to 50 student or hackathon addresses in one Testnet transaction.
+        </p>
+        <textarea
+          rows={3}
+          value={airdropAddrs}
+          onChange={(e) => setAirdropAddrs(e.target.value)}
+          placeholder="Paste G... addresses separated by newlines or commas"
+          className="w-full rounded-md border border-[#dfdcd3] px-3 py-2 text-xs font-mono"
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="number"
+            min="1"
+            step="1"
+            value={airdropUsdc}
+            onChange={(e) => setAirdropUsdc(e.target.value)}
+            className="w-28 rounded-md border border-[#dfdcd3] px-3 py-2 text-xs font-mono"
+          />
+          <span className="text-xs text-[#525b6c]">USDC per address</span>
+          <button
+            type="button"
+            disabled={busy || !airdropAddrs.trim()}
+            onClick={runBatchAirdrop}
+            className="rounded-md bg-[#1e40af] px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-50"
+          >
+            Execute batch_mint
+          </button>
+        </div>
       </div>
     </div>
   );

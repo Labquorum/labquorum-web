@@ -19,9 +19,15 @@ export async function GET(
     }
     if (certs && certs.length > 0) {
       const latest = certs[0];
+      const openChallengeId = latest.disputed
+        ? null
+        : await client.getOpenChallengeId(latest.cert_id).catch(() => null);
       if (latest.disputed) {
         statusText = "Disputed";
         bgColor = "#d97706";
+      } else if (openChallengeId !== null) {
+        statusText = `Under challenge (#${openChallengeId})`;
+        bgColor = "#ca8a04";
       } else if (latest.outcome === "Reproduced") {
         statusText = `Reproduced (${latest.quorum_votes} votes)`;
         bgColor = "#059669";

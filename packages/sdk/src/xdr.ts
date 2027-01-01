@@ -1,5 +1,8 @@
 import { Address, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import type {
+  CertificateChallenge,
+  ChallengeBondConfig,
+  ChallengeStatus,
   Bounty,
   BountyStatus,
   Certificate,
@@ -58,6 +61,38 @@ export function scU64(val: number | bigint): xdr.ScVal {
 
 export function scVerdictOutcome(outcome: VerdictOutcome): xdr.ScVal {
   return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(outcome)]);
+}
+
+export function scBountyStatus(status: BountyStatus): xdr.ScVal {
+  return xdr.ScVal.scvVec([xdr.ScVal.scvSymbol(status)]);
+}
+
+export function scVec(items: xdr.ScVal[]): xdr.ScVal {
+  return xdr.ScVal.scvVec(items);
+}
+
+/**
+ * Computes the deterministic 65-byte SHA-256 commitment preimage expected by
+ * `BountyEscrow.commit_verdict` / `BountyEscrow.reveal_verdict`.
+ */
+export async function computeVerdictCommitmentHex(
+  verdict: VerdictOutcome,
+  notesHashHex: string,
+  saltHex: string
+): Promise<string> {
+  const tagMap: Record<VerdictOutcome, number> = {
+    Reproduced: 1,
+    FailedToReproduce: 2,
+    Inconclusive: 3,
+  };
+  const notes = hexToBytes32(notesHashHex);
+  const salt = hexToBytes32(saltHex);
+  const preimage = new Uint8Array(65);
+  preimage[0] = tagMap[verdict];
+  preimage.set(notes, 1);
+  preimage.set(salt, 33);
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", preimage);
+  return bytesToHex(new Uint8Array(digest));
 }
 
 export function decodeScVal<T = unknown>(val: xdr.ScVal): T {
@@ -172,5 +207,29 @@ export function normalizeReviewerFromRpc(raw: Record<string, unknown>): Reviewer
     verdicts_submitted: Number(raw.verdicts_submitted ?? 0),
     quorum_agreements: Number(raw.quorum_agreements ?? 0),
     registered_at: Number(raw.registered_at ?? 0),
+  };
+}
+
+/** Normalizes `get_challenge_bond` output; returns null when no bond is configured. */
+export function normalizeChallengeBond(raw: unknown): ChallengeBondConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const amount = Number(r.amount ?? 0);
+  if (!r.token || !(amount > 0)) return null;
+  return { token: String(r.token), amount };
+}
+
+export function normalizeChallengeFromRpc(raw: Record<string, unknown>): CertificateChallenge {
+  const resolver = raw.resolver;
+  return {
+    challenge_id: Number(raw.challenge_id ?? 0),
+    cert_id: Number(raw.cert_id ?? 0),
+    challenger: String(raw.challenger ?? ""),
+    evidence_hash: normalizeHash(raw.evidence_hash) ?? "",
+    evidence_uri: String(raw.evidence_uri ?? ""),
+    opened_at: Number(raw.opened_at ?? 0),
+    status: normalizeEnumString(raw.status) as ChallengeStatus,
+    resolver: resolver === undefined || resolver === null ? null : String(resolver),
+    resolved_at: Number(raw.resolved_at ?? 0),
   };
 }
